@@ -14,6 +14,10 @@ vi.mock('@roomote/db/server', async (original) => ({
   },
   resolveDeploymentEnvVar: resolveEnv,
 }));
+// Stored values are ciphertext; the helper must decrypt them.
+vi.mock('@roomote/db/encryption', () => ({
+  decryptText: (value: string) => value.replace(/^enc:/, ''),
+}));
 import { getGitHubUserAccessToken } from '../user-access-token';
 
 const inAnHour = () => new Date(Date.now() + 60 * 60 * 1000);
@@ -34,7 +38,7 @@ describe('getGitHubUserAccessToken', () => {
   it('returns the saved token while it is still fresh', async () => {
     findFirst.mockResolvedValue({
       id: 'm1',
-      accessToken: 'user-token',
+      accessToken: 'enc:user-token',
       refreshToken: 'refresh',
       tokenExpiresAt: inAnHour(),
     });
@@ -48,8 +52,8 @@ describe('getGitHubUserAccessToken', () => {
   it('refreshes an expired token, saves the new one, and keeps secrets out of the URL', async () => {
     findFirst.mockResolvedValue({
       id: 'm1',
-      accessToken: 'old-token',
-      refreshToken: 'old-refresh',
+      accessToken: 'enc:old-token',
+      refreshToken: 'enc:old-refresh',
       tokenExpiresAt: aMinuteAgo(),
     });
     const fetchImpl = vi.fn().mockResolvedValue(
