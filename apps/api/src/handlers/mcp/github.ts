@@ -11,6 +11,7 @@ import {
 import {
   checkGitHubRepositoryWriteAccess,
   getGitHubUserAccessToken,
+  getOctokit,
 } from '@roomote/github';
 import { Hono } from 'hono';
 import { isUserToken } from '@roomote/types';
@@ -33,6 +34,7 @@ import type { Variables } from '../../types';
 import {
   addGitHubCoAuthorCredit,
   assignConversationToPullRequest,
+  createPullRequestAsMember,
   readCreatedPullRequestNumber,
 } from './github-co-author-credit';
 import { readFastConversationIdHeader } from './tool-approval-enforcement';
@@ -372,13 +374,19 @@ export function createGithubMcp(options?: {
       if (writeDenial && name && isLikelyGitHubWriteTool(name)) {
         throw new McpProxyError(403, writeDenial);
       }
-      // A member's own pull request is opened with their linked GitHub token,
-      // so GitHub shows them as its author; everything else uses the App.
+      const authHeader = await mintInstallationToken(picked);
+      // A member's own pull request is opened with their linked GitHub token
+      // straight through GitHub's REST API (its MCP server refuses user
+      // tokens), so GitHub shows them as its author. Any failure forwards the
+      // call to the MCP server under the App's token instead.
       const memberToken =
         isMember && name === 'create_pull_request' && !writeDenial
           ? await getGitHubUserAccessToken(userId!).catch(() => null)
           : null;
-      const authHeader = memberToken ?? (await mintInstallationToken(picked));
+      const answerCallLocally = memberToken
+        ? (transformed: unknown) =>
+            createPullRequestAsMember(transformed, memberToken)
+        : undefined;
 
       if (isMember) {
         // A signed-in member gets what a coding task gets through `gh`: any
@@ -389,6 +397,7 @@ export function createGithubMcp(options?: {
         // Session transcript already records every call.
         return {
           authHeader,
+          answerCallLocally,
           ...responseBounds,
           allowedToolNames: null,
           disabledToolNames: writeDenial
@@ -474,20 +483,26 @@ async function assignAfterPullRequestCreated({
     if (!pullNumber) {
       return;
     }
-    const actingUserId = await resolveActingUserId({
-      userId: rawAuth.userId ?? null,
-      tokenType: 'auth',
+    const token = await mintInstallationToken(picked);
+    const [owner, repo] = picked.connectedTarget.fullName.split('/');
+    const { data: pullRequest } = await getOctokit(token).rest.pulls.get({
+      owner: owner!,
+      repo: repo!,
+      pull_number: pullNumber,
     });
-    // Opened with the member's own token: they are its author already.
-    if (await getGitHubUserAccessToken(actingUserId).catch(() => null)) {
+    // Authored by a person already: they show as a participant.
+    if (pullRequest.user?.type !== 'Bot') {
       return;
     }
     await assignConversationToPullRequest({
-      actingUserId,
+      actingUserId: await resolveActingUserId({
+        userId: rawAuth.userId ?? null,
+        tokenType: 'auth',
+      }),
       conversationId: readFastConversationIdHeader(headers),
       repositoryFullName: picked.connectedTarget.fullName,
       pullNumber,
-      token: await mintInstallationToken(picked),
+      token,
     });
   } catch (error) {
     console.warn(

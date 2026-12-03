@@ -441,6 +441,12 @@ interface ResolvedCredentials {
   /** The one policy layer governing a custom server; unset takes both. */
   toolApprovalPolicyScope?: 'deployment' | 'personal';
   /**
+   * Answers a tool call in-process instead of forwarding it, after the tool
+   * checks, approvals and `transformRequest` have all run. Returns the MCP
+   * tool result, or undefined to forward the call upstream as usual.
+   */
+  answerCallLocally?: (request: unknown) => Promise<unknown | undefined>;
+  /**
    * Per-request upstream URL. Required when the proxy was constructed without
    * a static `upstream` (custom servers resolve theirs from the database).
    */
@@ -1285,6 +1291,19 @@ export function createMcpProxy(config: McpProxyConfig) {
             headers: c.req.raw.headers,
           }),
         );
+      }
+
+      if (credentials.answerCallLocally && method === 'POST') {
+        const localResult = await credentials.answerCallLocally(
+          JSON.parse(upstreamBody ?? 'null'),
+        );
+        if (localResult !== undefined) {
+          return Response.json({
+            jsonrpc: '2.0',
+            id: getJsonRpcRequestId(parsedBody),
+            result: localResult,
+          });
+        }
       }
 
       const proxyHeaders = buildProxyRequestHeaders(

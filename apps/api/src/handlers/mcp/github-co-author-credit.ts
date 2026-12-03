@@ -125,3 +125,68 @@ export async function assignConversationToPullRequest({
     );
   }
 }
+
+/**
+ * Opens the pull request a `create_pull_request` call describes with the
+ * member's own linked GitHub token, so GitHub shows them as its author. The
+ * call has already passed the proxy's checks and carries the attribution and
+ * co-author lines. Returns the MCP tool result, or undefined when GitHub
+ * refuses, so the proxy forwards the call under the App's token instead.
+ */
+export async function createPullRequestAsMember(
+  request: unknown,
+  memberToken: string,
+): Promise<unknown | undefined> {
+  const args = (request as { params?: { arguments?: Record<string, unknown> } })
+    ?.params?.arguments;
+  const text = (key: string) =>
+    typeof args?.[key] === 'string' ? (args[key] as string) : undefined;
+  const owner = text('owner');
+  const repo = text('repo');
+  const title = text('title');
+  const head = text('head');
+  const base = text('base');
+  if (!owner || !repo || !title || !head || !base) {
+    return undefined;
+  }
+  try {
+    const { data } = await getOctokit(memberToken).rest.pulls.create({
+      owner,
+      repo,
+      title,
+      head,
+      base,
+      body: text('body'),
+      draft: args?.draft === true,
+      ...(typeof args?.maintainer_can_modify === 'boolean'
+        ? { maintainer_can_modify: args.maintainer_can_modify }
+        : {}),
+    });
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            number: data.number,
+            url: data.html_url,
+            state: data.state,
+            draft: data.draft,
+            author: data.user?.login,
+          }),
+        },
+      ],
+    };
+  } catch (error) {
+    console.warn(
+      JSON.stringify({
+        event: 'github_mcp_member_pr_create_failed',
+        repositoryFullName: `${owner}/${repo}`,
+        status:
+          error && typeof error === 'object' && 'status' in error
+            ? (error as { status?: unknown }).status
+            : null,
+      }),
+    );
+    return undefined;
+  }
+}

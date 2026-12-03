@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { INTEGRATION_TOOL_FAST_CONVERSATION_HEADER } from '@roomote/types';
 
-const { resolveTrailers, resolveCoAuthors, addAssignees } = vi.hoisted(() => ({
+const {
+  resolveTrailers,
+  resolveCoAuthors,
+  addAssignees,
+  createPull,
+  octokitTokens,
+} = vi.hoisted(() => ({
   resolveTrailers: vi.fn(),
   resolveCoAuthors: vi.fn(),
   addAssignees: vi.fn(),
+  createPull: vi.fn(),
+  octokitTokens: [] as string[],
 }));
 vi.mock('@roomote/sdk/server', async (original) => ({
   ...(await original<typeof import('@roomote/sdk/server')>()),
@@ -13,11 +21,17 @@ vi.mock('@roomote/sdk/server', async (original) => ({
 }));
 vi.mock('@roomote/github', async (original) => ({
   ...(await original<typeof import('@roomote/github')>()),
-  getOctokit: () => ({ rest: { issues: { addAssignees } } }),
+  getOctokit: (token: string) => {
+    octokitTokens.push(token);
+    return {
+      rest: { issues: { addAssignees }, pulls: { create: createPull } },
+    };
+  },
 }));
 import {
   addGitHubCoAuthorCredit,
   assignConversationToPullRequest,
+  createPullRequestAsMember,
   readCreatedPullRequestNumber,
 } from '../github-co-author-credit';
 
@@ -122,5 +136,65 @@ describe('assigning the conversation to a pull request', () => {
       issue_number: 1121,
       assignees: ['nintang'],
     });
+  });
+});
+
+describe('opening a pull request as the member', () => {
+  const prCall = call('create_pull_request', {
+    owner: 'aeerolabs',
+    repo: 'aeero-v1',
+    title: 'Docs tweak',
+    head: 'docs/tweak',
+    base: 'main',
+    body: 'Why.',
+    draft: true,
+  });
+
+  it('creates it with the member token and reports its URL', async () => {
+    createPull.mockReset().mockResolvedValue({
+      data: {
+        number: 1144,
+        html_url: 'https://github.com/aeerolabs/aeero-v1/pull/1144',
+        state: 'open',
+        draft: true,
+        user: { login: 'nintang' },
+      },
+    });
+    octokitTokens.length = 0;
+    const result = (await createPullRequestAsMember(
+      prCall,
+      'member-token',
+    )) as {
+      content: Array<{ text: string }>;
+    };
+    expect(octokitTokens).toEqual(['member-token']);
+    expect(createPull).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: 'docs/tweak',
+        body: 'Why.',
+        draft: true,
+      }),
+    );
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
+      number: 1144,
+      author: 'nintang',
+    });
+    expect(
+      readCreatedPullRequestNumber(
+        JSON.stringify(result),
+        'aeerolabs/aeero-v1',
+      ),
+    ).toBe(1144);
+  });
+
+  it('hands the call back to the proxy when GitHub refuses the token', async () => {
+    createPull
+      .mockReset()
+      .mockRejectedValue(
+        Object.assign(new Error('Bad credentials'), { status: 401 }),
+      );
+    expect(
+      await createPullRequestAsMember(prCall, 'member-token'),
+    ).toBeUndefined();
   });
 });
