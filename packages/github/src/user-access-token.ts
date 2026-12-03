@@ -13,7 +13,20 @@ type GitHubRefreshResponse = {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
+  /** GitHub reports a refused refresh with status 200 and this code. */
+  error?: string;
 };
+
+/** Never logs a token: only the status and GitHub's error code. */
+function logRefreshFailure(status: number, error: string | undefined): void {
+  console.warn(
+    JSON.stringify({
+      event: 'github_user_token_refresh_failed',
+      status,
+      error: error ?? null,
+    }),
+  );
+}
 
 /**
  * The GitHub user-to-server token a person saved when they linked GitHub,
@@ -48,6 +61,7 @@ export async function getGitHubUserAccessToken(
     return mapping.accessToken;
   }
   if (!mapping.refreshToken) {
+    logRefreshFailure(0, 'no_refresh_token');
     return null;
   }
 
@@ -56,6 +70,7 @@ export async function getGitHubUserAccessToken(
     resolveDeploymentEnvVar('R_GITHUB_CLIENT_SECRET'),
   ]);
   if (!clientId || !clientSecret) {
+    logRefreshFailure(0, 'missing_client_credentials');
     return null;
   }
 
@@ -75,11 +90,11 @@ export async function getGitHubUserAccessToken(
       }).toString(),
     },
   );
-  if (!response.ok) {
-    return null;
-  }
-  const refreshed = (await response.json()) as GitHubRefreshResponse;
-  if (!refreshed.access_token) {
+  const refreshed = (await response
+    .json()
+    .catch(() => ({}))) as GitHubRefreshResponse;
+  if (!response.ok || !refreshed.access_token) {
+    logRefreshFailure(response.status, refreshed.error);
     return null;
   }
 
