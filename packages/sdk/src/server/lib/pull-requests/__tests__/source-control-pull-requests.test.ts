@@ -120,6 +120,7 @@ vi.mock('@roomote/github', () => ({
     mockCheckGitHubRepositoryWriteAccess(...args),
   resolveTaskRunEnvironmentGitHubRepositories: (...args: unknown[]) =>
     mockResolveEnvironmentGitHubRepositories(...args),
+  getGitHubUserAccessToken: async () => null,
   getOctokit: (...args: unknown[]) => mockGetOctokit(...args),
   resolveConfiguredGitHubAppSlugIfConfigured: (...args: unknown[]) =>
     mockResolveConfiguredGitHubAppSlugIfConfigured(...args),

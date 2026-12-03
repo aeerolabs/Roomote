@@ -4,6 +4,7 @@ export * from './commit-timestamps';
 export * from './is-repo-skipped';
 export * from './mention-settings';
 export * from './repository-write-access';
+export * from './user-access-token';
 export * from './resolve-app-slug';
 export * from './resolve-mention-settings';
 

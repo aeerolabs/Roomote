@@ -8,7 +8,10 @@ import {
   resolveRuntimeGitHubAppCredentials,
   type GitHubAppCredentials,
 } from '@roomote/auth';
-import { checkGitHubRepositoryWriteAccess } from '@roomote/github';
+import {
+  checkGitHubRepositoryWriteAccess,
+  getGitHubUserAccessToken,
+} from '@roomote/github';
 import { Hono } from 'hono';
 import { isUserToken } from '@roomote/types';
 import {
@@ -369,7 +372,13 @@ export function createGithubMcp(options?: {
       if (writeDenial && name && isLikelyGitHubWriteTool(name)) {
         throw new McpProxyError(403, writeDenial);
       }
-      const authHeader = await mintInstallationToken(picked);
+      // A member's own pull request is opened with their linked GitHub token,
+      // so GitHub shows them as its author; everything else uses the App.
+      const memberToken =
+        isMember && name === 'create_pull_request' && !writeDenial
+          ? await getGitHubUserAccessToken(userId!).catch(() => null)
+          : null;
+      const authHeader = memberToken ?? (await mintInstallationToken(picked));
 
       if (isMember) {
         // A signed-in member gets what a coding task gets through `gh`: any
@@ -465,11 +474,16 @@ async function assignAfterPullRequestCreated({
     if (!pullNumber) {
       return;
     }
+    const actingUserId = await resolveActingUserId({
+      userId: rawAuth.userId ?? null,
+      tokenType: 'auth',
+    });
+    // Opened with the member's own token: they are its author already.
+    if (await getGitHubUserAccessToken(actingUserId).catch(() => null)) {
+      return;
+    }
     await assignConversationToPullRequest({
-      actingUserId: await resolveActingUserId({
-        userId: rawAuth.userId ?? null,
-        tokenType: 'auth',
-      }),
+      actingUserId,
       conversationId: readFastConversationIdHeader(headers),
       repositoryFullName: picked.connectedTarget.fullName,
       pullNumber,
