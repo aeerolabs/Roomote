@@ -1,3 +1,4 @@
+import { decryptText } from '@roomote/db/encryption';
 import {
   db,
   desc,
@@ -54,16 +55,18 @@ export async function getGitHubUserAccessToken(
   if (!mapping?.accessToken) {
     return null;
   }
+  // Encrypted columns come back as ciphertext; decrypt before use.
   if (
     !mapping.tokenExpiresAt ||
     mapping.tokenExpiresAt.getTime() - Date.now() > REFRESH_MARGIN_MS
   ) {
-    return mapping.accessToken;
+    return decryptText(mapping.accessToken);
   }
   if (!mapping.refreshToken) {
     logRefreshFailure(0, 'no_refresh_token');
     return null;
   }
+  const refreshToken = decryptText(mapping.refreshToken);
 
   const [clientId, clientSecret] = await Promise.all([
     resolveDeploymentEnvVar('R_GITHUB_CLIENT_ID'),
@@ -86,7 +89,7 @@ export async function getGitHubUserAccessToken(
         client_id: clientId,
         client_secret: clientSecret,
         grant_type: 'refresh_token',
-        refresh_token: mapping.refreshToken,
+        refresh_token: refreshToken,
       }).toString(),
     },
   );
@@ -102,7 +105,7 @@ export async function getGitHubUserAccessToken(
     .update(githubUserMappings)
     .set({
       accessToken: refreshed.access_token,
-      refreshToken: refreshed.refresh_token ?? mapping.refreshToken,
+      refreshToken: refreshed.refresh_token ?? refreshToken,
       tokenExpiresAt:
         typeof refreshed.expires_in === 'number'
           ? new Date(Date.now() + refreshed.expires_in * 1000)
