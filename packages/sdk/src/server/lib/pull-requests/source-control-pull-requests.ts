@@ -8,6 +8,7 @@ import {
   resolveRunCommitAuthor,
 } from '@roomote/cloud-agents/server';
 import {
+  getGitHubUserAccessToken,
   getOctokit,
   resolveConfiguredGitHubAppSlugIfConfigured,
 } from '@roomote/github';
@@ -557,6 +558,7 @@ export async function createOrUpdateSourceControlPullRequestForTaskRun({
           repository,
           provider,
           createDraft,
+          authorUserId: taskRun.actingUserId,
           staleLaunchAssignee: liveGitHubAssigneePlan?.staleLaunchAssignee,
         });
       case 'gitlab':
@@ -736,11 +738,14 @@ async function createOrUpdateGitHubPullRequest({
   provider,
   createDraft,
   staleLaunchAssignee,
+  authorUserId,
 }: {
   input: SourceControlPullRequestMutationInput;
   repository: RepositoryRow;
   provider: 'github';
   createDraft: boolean;
+  /** Whose linked GitHub token opens a new pull request, so they author it. */
+  authorUserId?: string | null;
   staleLaunchAssignee?: string;
 }): Promise<SourceControlPullRequestMutationResult> {
   if (!repository.installationId) {
@@ -799,7 +804,7 @@ async function createOrUpdateGitHubPullRequest({
   } else {
     action = 'created';
     targetBranch = requireTargetBranchForCreate(input);
-    const { data } = await octokit.rest.pulls.create({
+    const createParams = {
       owner,
       repo,
       title: input.title,
@@ -807,7 +812,17 @@ async function createOrUpdateGitHubPullRequest({
       head: input.sourceBranch,
       base: targetBranch,
       draft: createDraft,
-    });
+    };
+    // Opened with the asker's own linked GitHub token when there is one, so
+    // GitHub shows them as the author; the App opens it otherwise.
+    const authorToken = authorUserId
+      ? await getGitHubUserAccessToken(authorUserId).catch(() => null)
+      : null;
+    const { data } = authorToken
+      ? await getOctokit(authorToken, { retryRateLimits: true })
+          .rest.pulls.create(createParams)
+          .catch(() => octokit.rest.pulls.create(createParams))
+      : await octokit.rest.pulls.create(createParams);
     pullRequest = data;
   }
 

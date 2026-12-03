@@ -48,6 +48,7 @@ vi.mock('@roomote/auth', () => ({
 vi.mock('@roomote/github', () => ({
   checkGitHubRepositoryWriteAccess: (...args: unknown[]) =>
     mockCheckGitHubRepositoryWriteAccess(...args),
+  getGitHubUserAccessToken: async () => null,
   getOctokit: (...args: unknown[]) => mockGetOctokit(...args),
   Schemas: {
     isManagedRoomoteGitHubLogin: (login: string) =>
