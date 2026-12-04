@@ -18,6 +18,7 @@ import { ALL_REPOSITORIES, NO_REPOSITORIES } from '@roomote/types';
 import {
   SlackNotifier,
   type SlackCodeChannelContextBarItem,
+  type SlackCodeChannelPrStatus,
 } from './slack-notifier';
 
 /** Slack rejects diff views over 1,000,000 bytes (content_too_large). */
@@ -33,6 +34,50 @@ const SESSION_STATUS_BY_TURN: Record<
   complete: 'active',
   error: 'active',
 };
+
+/** Slack holds up to 10 PR tabs per channel. */
+export const SLACK_CODE_CHANNEL_MAX_PR_TABS = 10;
+
+export type CodeChannelPullRequestTab = { viewKey: string; prUrl: string };
+
+/** A PR tab for a github.com pull request; Slack reads PR tabs from GitHub only. */
+export function githubPullRequestTab(
+  prUrl: string,
+): CodeChannelPullRequestTab | null {
+  const match = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)/.exec(
+    prUrl,
+  );
+  if (!match) return null;
+  const [, owner, repo, number] = match;
+  return {
+    viewKey: `${owner}/${repo}#${number}`,
+    prUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
+  };
+}
+
+/** Tabs for a task's pull requests, oldest first, one per PR, at most 10. */
+export function pullRequestTabsFor(
+  pullRequestsNewestFirst: Array<{ prUrl: string }>,
+): CodeChannelPullRequestTab[] {
+  const tabs = new Map<string, CodeChannelPullRequestTab>();
+  for (const pullRequest of pullRequestsNewestFirst) {
+    if (tabs.size >= SLACK_CODE_CHANNEL_MAX_PR_TABS) break;
+    const tab = githubPullRequestTab(pullRequest.prUrl);
+    if (tab && !tabs.has(tab.viewKey)) tabs.set(tab.viewKey, tab);
+  }
+  return [...tabs.values()].reverse();
+}
+
+const SLACK_PR_STATUSES = new Set<string>(['open', 'draft', 'merged', 'closed']);
+
+/** The channel's PR status from the latest PR, only in values Slack accepts. */
+export function slackPrStatusFor(
+  status: string | null | undefined,
+): SlackCodeChannelPrStatus | undefined {
+  return status && SLACK_PR_STATUSES.has(status)
+    ? (status as SlackCodeChannelPrStatus)
+    : undefined;
+}
 
 /** Repository web URL from a PR/MR URL on any supported provider. */
 function repositoryUrlFromPullRequestUrl(prUrl: string): string | null {
@@ -50,20 +95,26 @@ function repositoryUrlFromPullRequestUrl(prUrl: string): string | null {
   return null;
 }
 
-async function buildContextBarItems(params: {
+async function buildCodeChannelState(params: {
   taskId: string;
   headBranch: string | null;
-}): Promise<SlackCodeChannelContextBarItem[]> {
-  const [pullRequest] = await db
+}): Promise<{
+  items: SlackCodeChannelContextBarItem[];
+  prStatus: SlackCodeChannelPrStatus | undefined;
+  pullRequestTabs: CodeChannelPullRequestTab[];
+}> {
+  const pullRequests = await db
     .select({
       prUrl: taskPullRequests.prUrl,
       prNumber: taskPullRequests.prNumber,
       repository: taskPullRequests.repository,
+      status: taskPullRequests.status,
     })
     .from(taskPullRequests)
     .where(eq(taskPullRequests.taskId, params.taskId))
     .orderBy(desc(taskPullRequests.createdAt))
-    .limit(1);
+    .limit(SLACK_CODE_CHANNEL_MAX_PR_TABS * 2);
+  const pullRequest = pullRequests[0];
 
   const [run] = await db
     .select({ payload: taskRuns.payload })
@@ -126,7 +177,11 @@ async function buildContextBarItems(params: {
       url: previewUrl,
     });
   }
-  return items;
+  return {
+    items,
+    prStatus: slackPrStatusFor(pullRequest?.status),
+    pullRequestTabs: pullRequestTabsFor(pullRequests),
+  };
 }
 
 /** Cuts a unified diff at a file boundary so it fits Slack's view limit. */
@@ -150,7 +205,8 @@ export function fitDiffForSlack(diff: string): string {
 
 /**
  * Keeps a task's code channel in step with the task: session status, the
- * context bar (repo, branch, PR, preview) and, when the sandbox sends one,
+ * context bar (repo, branch, PR, preview), the PR status, a tab per GitHub
+ * pull request and, when the sandbox sends one,
  * the diff in the Code tab. Best effort and idempotent; returns whether the
  * task has a code channel at all so the sandbox knows to send diffs.
  */
@@ -212,22 +268,30 @@ export async function syncSlackCodeChannelForTask(params: {
       updates.headBranch = headBranch;
     }
 
-    const items = await buildContextBarItems({
+    const { items, prStatus, pullRequestTabs } = await buildCodeChannelState({
       taskId: params.taskId,
       headBranch: headBranch ?? null,
     });
+    // One hash covers the bar, the PR status and the PR tabs, so a change to
+    // any of them resends all three and a failed call is retried next sync.
     const contextBarHash = createHash('sha256')
-      .update(JSON.stringify(items))
+      .update(JSON.stringify({ items, prStatus, pullRequestTabs }))
       .digest('hex');
     if (items.length > 0 && contextBarHash !== channel.contextBarHash) {
-      if (
-        await slack.setCodeChannelContextBar({
-          channelId: channel.channelId,
-          items,
-        })
-      ) {
-        updates.contextBarHash = contextBarHash;
+      let synced = await slack.setCodeChannelContextBar({
+        channelId: channel.channelId,
+        items,
+        ...(prStatus ? { prStatus } : {}),
+      });
+      for (const tab of pullRequestTabs) {
+        synced =
+          (await slack.setCodeChannelPullRequestTab({
+            channelId: channel.channelId,
+            viewKey: tab.viewKey,
+            prUrl: tab.prUrl,
+          })) && synced;
       }
+      if (synced) updates.contextBarHash = contextBarHash;
     }
 
     const diff = params.diff ? fitDiffForSlack(params.diff.content) : '';

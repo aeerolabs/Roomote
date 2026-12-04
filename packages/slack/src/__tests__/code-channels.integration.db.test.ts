@@ -140,6 +140,7 @@ describe('Slack code channels over HTTP (mock Slack + database)', () => {
       prUrl: 'https://github.com/acme/web/pull/42',
       prNumber: 42,
       repository: 'acme/web',
+      status: 'draft',
     });
     await expect(
       syncSlackCodeChannelForTask({
@@ -178,7 +179,13 @@ describe('Slack code channels over HTTP (mock Slack + database)', () => {
         url: 'https://github.com/acme/web/pull/42',
       },
     ]);
+    expect(state.codeChannels?.[0]?.prStatus).toBe('draft');
     expect(state.codeChannels?.[0]?.views).toEqual([
+      expect.objectContaining({
+        type: 'pull_request',
+        view_key: 'acme/web#42',
+        pr_url: 'https://github.com/acme/web/pull/42',
+      }),
       expect.objectContaining({
         type: 'diff',
         base_branch: 'main',

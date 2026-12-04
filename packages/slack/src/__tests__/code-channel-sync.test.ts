@@ -5,7 +5,10 @@ vi.mock('@roomote/communication', () => ({
 
 import {
   fitDiffForSlack,
+  githubPullRequestTab,
+  pullRequestTabsFor,
   SLACK_CODE_CHANNEL_DIFF_MAX_BYTES,
+  slackPrStatusFor,
 } from '../code-channel-sync';
 
 function fileDiff(name: string, bytes: number): string {
@@ -31,5 +34,49 @@ describe('fitDiffForSlack', () => {
     expect(Buffer.byteLength(fitted, 'utf8')).toBeLessThanOrEqual(
       SLACK_CODE_CHANNEL_DIFF_MAX_BYTES,
     );
+  });
+});
+
+describe('githubPullRequestTab', () => {
+  it('keys a github.com pull request by owner/repo#number', () => {
+    expect(
+      githubPullRequestTab('https://github.com/acme/web/pull/42/files'),
+    ).toEqual({
+      viewKey: 'acme/web#42',
+      prUrl: 'https://github.com/acme/web/pull/42',
+    });
+  });
+
+  it('gives no tab for other providers, which Slack cannot read', () => {
+    expect(
+      githubPullRequestTab('https://gitlab.com/acme/web/-/merge_requests/7'),
+    ).toBeNull();
+    expect(
+      githubPullRequestTab('https://github.example.com/acme/web/pull/42'),
+    ).toBeNull();
+  });
+});
+
+describe('pullRequestTabsFor', () => {
+  it('orders tabs oldest first, once per PR, at most ten', () => {
+    const newestFirst = Array.from({ length: 12 }, (_, index) => ({
+      prUrl: `https://github.com/acme/web/pull/${12 - index}`,
+    }));
+    newestFirst.splice(1, 0, { prUrl: 'https://github.com/acme/web/pull/12' });
+
+    const tabs = pullRequestTabsFor(newestFirst);
+
+    expect(tabs.map((tab) => tab.viewKey)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `acme/web#${index + 3}`),
+    );
+  });
+});
+
+describe('slackPrStatusFor', () => {
+  it('passes through the statuses Slack accepts and drops the rest', () => {
+    expect(slackPrStatusFor('draft')).toBe('draft');
+    expect(slackPrStatusFor('merged')).toBe('merged');
+    expect(slackPrStatusFor('Open')).toBeUndefined();
+    expect(slackPrStatusFor(null)).toBeUndefined();
   });
 });
