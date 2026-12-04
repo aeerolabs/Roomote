@@ -79,4 +79,11 @@ describe('slackPrStatusFor', () => {
     expect(slackPrStatusFor('Open')).toBeUndefined();
     expect(slackPrStatusFor(null)).toBeUndefined();
   });
+
+  it('marks an open or draft PR with a merge conflict as blocked', () => {
+    expect(slackPrStatusFor('open', 'conflicting')).toBe('blocked');
+    expect(slackPrStatusFor('draft', 'conflicting')).toBe('blocked');
+    expect(slackPrStatusFor('open', 'clean')).toBe('open');
+    expect(slackPrStatusFor('merged', 'conflicting')).toBe('merged');
+  });
 });
