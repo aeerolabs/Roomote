@@ -70,13 +70,22 @@ export function pullRequestTabsFor(
 
 const SLACK_PR_STATUSES = new Set<string>(['open', 'draft', 'merged', 'closed']);
 
-/** The channel's PR status from the latest PR, only in values Slack accepts. */
+/**
+ * The channel's PR status from the latest PR, only in values Slack accepts.
+ * An open or draft PR with a merge conflict is blocked: it needs someone.
+ */
 export function slackPrStatusFor(
   status: string | null | undefined,
+  mergeabilityStatus?: string | null,
 ): SlackCodeChannelPrStatus | undefined {
-  return status && SLACK_PR_STATUSES.has(status)
-    ? (status as SlackCodeChannelPrStatus)
-    : undefined;
+  if (!status || !SLACK_PR_STATUSES.has(status)) return undefined;
+  if (
+    (status === 'open' || status === 'draft') &&
+    mergeabilityStatus === 'conflicting'
+  ) {
+    return 'blocked';
+  }
+  return status as SlackCodeChannelPrStatus;
 }
 
 /** Repository web URL from a PR/MR URL on any supported provider. */
@@ -109,6 +118,7 @@ async function buildCodeChannelState(params: {
       prNumber: taskPullRequests.prNumber,
       repository: taskPullRequests.repository,
       status: taskPullRequests.status,
+      mergeabilityStatus: taskPullRequests.mergeabilityStatus,
     })
     .from(taskPullRequests)
     .where(eq(taskPullRequests.taskId, params.taskId))
@@ -179,7 +189,10 @@ async function buildCodeChannelState(params: {
   }
   return {
     items,
-    prStatus: slackPrStatusFor(pullRequest?.status),
+    prStatus: slackPrStatusFor(
+      pullRequest?.status,
+      pullRequest?.mergeabilityStatus,
+    ),
     pullRequestTabs: pullRequestTabsFor(pullRequests),
   };
 }
@@ -318,4 +331,23 @@ export async function syncSlackCodeChannelForTask(params: {
       .where(eq(slackCodeChannels.id, channel.id));
   }
   return { codeChannel: true };
+}
+
+/**
+ * Brings the code channels of these tasks up to date after their pull
+ * requests changed outside a task turn (merged, closed, reopened, ready for
+ * review, or a merge conflict appeared or cleared). Best effort.
+ */
+export async function syncSlackCodeChannelsForTasks(
+  taskIds: readonly string[],
+): Promise<void> {
+  for (const taskId of [...new Set(taskIds)].sort()) {
+    try {
+      await syncSlackCodeChannelForTask({ taskId });
+    } catch (error) {
+      console.warn(
+        `[SlackCodeChannels] PR status sync failed for task ${taskId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const mocks = vi.hoisted(() => ({
   claim: vi.fn(),
+  syncCodeChannels: vi.fn(),
   enqueue: vi.fn(),
   getAdapter: vi.fn(),
   findRun: vi.fn(),
@@ -87,6 +88,8 @@ vi.mock('@roomote/sdk/server', () => ({
 vi.mock('@roomote/slack', () => ({
   postSlackThreadMessageWithStickyFooter: (...args: unknown[]) =>
     mocks.postSlack(...args),
+  syncSlackCodeChannelsForTasks: (...args: unknown[]) =>
+    mocks.syncCodeChannels(...args),
   SlackNotifier: class {},
 }));
 
@@ -355,6 +358,8 @@ describe('pullRequestMergeabilityCheckJob', () => {
       conflictDetectedAt,
       conflictNotificationClaimedAt,
     });
+    // The new conflict marks the task's Slack code channel as blocked.
+    expect(mocks.syncCodeChannels).toHaveBeenCalledWith(['task-1']);
     expect(
       getOperationalEvents(log, 'source_control_pr_mergeability_check'),
     ).toContainEqual(

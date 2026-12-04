@@ -15,6 +15,7 @@ import {
   requeueBrainMemoryEventsForTasks,
   syncTaskStateFromRuns,
 } from '@roomote/db/server';
+import { syncSlackCodeChannelsForTasks } from '@roomote/slack';
 import { captureActivationPrMerged } from '@roomote/telemetry/server';
 import {
   activeRunStatuses,
@@ -253,6 +254,10 @@ export async function updateTaskPrStatus(
 
     return { updated: updatedRows, originatingTaskId };
   });
+
+  if (updated.length > 0) {
+    void syncSlackCodeChannelsForTasks(updated.map((row) => row.taskId));
+  }
 
   if (status === 'merged' && originatingTaskId) {
     void sleepMergedPrOriginatingTask(originatingTaskId).catch((error) => {

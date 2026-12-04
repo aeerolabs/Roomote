@@ -9,7 +9,9 @@ const {
   mockGetSessionForTask,
   mockSyncTaskStateFromRuns,
   mockTransaction,
+  mockSyncSlackCodeChannelsForTasks,
 } = vi.hoisted(() => {
+  const mockSyncSlackCodeChannelsForTasks = vi.fn();
   const mockLinkedTasks = vi.fn();
   const mockCreateSessionStatusJudgmentRequest = vi.fn();
   const mockDbSelect = vi.fn();
@@ -52,8 +54,14 @@ const {
     mockGetSessionForTask,
     mockSyncTaskStateFromRuns,
     mockTransaction,
+    mockSyncSlackCodeChannelsForTasks,
   };
 });
+
+vi.mock('@roomote/slack', () => ({
+  syncSlackCodeChannelsForTasks: (...args: unknown[]) =>
+    mockSyncSlackCodeChannelsForTasks(...args),
+}));
 
 vi.mock('@roomote/db/server', async () => {
   const actual =
@@ -377,6 +385,32 @@ describe('updateTaskPrStatus', () => {
     });
 
     expect(mockRequeueBrainMemoryEventsForTasks).not.toHaveBeenCalled();
+  });
+
+  it('brings the code channels of the changed PR tasks up to date', async () => {
+    mockReturning.mockResolvedValue([
+      { taskId: 'task-1', createdByRoomote: true },
+      { taskId: 'task-2', createdByRoomote: false },
+    ]);
+
+    await updateTaskPrStatus('github', 'owner/repo', 42, 'closed', {
+      host: 'github.com',
+    });
+
+    expect(mockSyncSlackCodeChannelsForTasks).toHaveBeenCalledWith([
+      'task-1',
+      'task-2',
+    ]);
+  });
+
+  it('leaves code channels alone when no association changed', async () => {
+    mockReturning.mockResolvedValue([]);
+
+    await updateTaskPrStatus('github', 'owner/repo', 42, 'closed', {
+      host: 'github.com',
+    });
+
+    expect(mockSyncSlackCodeChannelsForTasks).not.toHaveBeenCalled();
   });
 
   it('keeps the webhook healthy when the memory requeue fails', async () => {
