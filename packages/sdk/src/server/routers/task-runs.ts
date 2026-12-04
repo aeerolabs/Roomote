@@ -83,6 +83,7 @@ import { publishFastAgentRequestUserInput } from '../lib/task-runs/publish-fast-
 import { reportToParentSession } from '../lib/task-runs/report-to-parent-session';
 import {
   publishSlackCodeChannelDiffForRun,
+  showSlackCodeChannelHtmlForRun,
   renderSlackLiveTaskCardForRun,
 } from '../lib/task-runs/slack-live-task-stream';
 import { notifyDirectWebTaskAttention } from '../lib/session-attention-notification';
@@ -670,6 +671,33 @@ export const taskRunsRouter = router({
         diff: input.diff,
         ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
         ...(input.headBranch ? { headBranch: input.headBranch } : {}),
+      }),
+    ),
+  // Run-token only, like the diff: the tab is shown to everyone in the code
+  // channel, so only the task's own sandbox may publish it.
+  showSlackCodeChannelHtml: runScoped(
+    z.object({
+      runId: z.number(),
+      viewKey: z.string().min(1).max(200),
+      name: z.string().max(80).optional(),
+      html: z.string().max(1_000_000),
+    }),
+    'runId',
+  )
+    .use(({ ctx, next }) => {
+      if (!isRunToken(ctx.auth)) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'This endpoint is only available to run tokens',
+        });
+      }
+      return next();
+    })
+    .mutation(({ input }) =>
+      showSlackCodeChannelHtmlForRun(input.runId, {
+        viewKey: input.viewKey,
+        ...(input.name ? { name: input.name } : {}),
+        html: input.html,
       }),
     ),
   getResolvedGitAuthor: runScoped(

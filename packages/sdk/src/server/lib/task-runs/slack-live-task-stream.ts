@@ -1,5 +1,6 @@
 import {
   renderSlackLiveTaskCard,
+  showSlackCodeChannelHtmlForTask,
   syncSlackCodeChannelForTask,
   type SlackLiveTaskCardRenderResult,
   type SlackLiveTaskCardRenderStatus,
@@ -85,4 +86,21 @@ export async function publishSlackCodeChannelDiffForRun(
       ...(input.headBranch ? { headBranch: input.headBranch } : {}),
     },
   });
+}
+
+/**
+ * An HTML document from the task's sandbox, shown as its own tab in the
+ * task's Slack code channel. Credentials stay in the control plane.
+ */
+export async function showSlackCodeChannelHtmlForRun(
+  runId: number,
+  input: { viewKey: string; name?: string; html: string },
+): ReturnType<typeof showSlackCodeChannelHtmlForTask> {
+  const run = await db.query.taskRuns.findFirst({
+    where: eq(taskRuns.id, runId),
+    columns: { taskId: true },
+  });
+  if (!run) return { codeChannel: false };
+
+  return showSlackCodeChannelHtmlForTask({ taskId: run.taskId, ...input });
 }

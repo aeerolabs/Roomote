@@ -223,12 +223,27 @@ export function fitDiffForSlack(diff: string): string {
  * the diff in the Code tab. Best effort and idempotent; returns whether the
  * task has a code channel at all so the sandbox knows to send diffs.
  */
-export async function syncSlackCodeChannelForTask(params: {
-  taskId: string;
-  status?: CodeChannelTurnStatus;
-  headBranch?: string;
-  diff?: { content: string; baseBranch?: string; headBranch?: string };
-}): Promise<{ codeChannel: boolean }> {
+/** Slack caps an html view at 1,000,000 bytes (content_too_large). */
+export const SLACK_CODE_CHANNEL_HTML_MAX_BYTES = 1_000_000;
+
+/** Why an HTML document can't become a tab, or null when it can. */
+export function codeChannelHtmlProblem(html: string): string | null {
+  if (!html.trim()) return 'The HTML is empty.';
+  if (Buffer.byteLength(html, 'utf8') > SLACK_CODE_CHANNEL_HTML_MAX_BYTES) {
+    return 'The HTML is over Slack’s 1 MB limit for a tab.';
+  }
+  if (!/^\s*(<!doctype html|<html[\s>])/i.test(html)) {
+    return 'Slack needs a full, self-contained HTML document (starting with <!doctype html> or <html>).';
+  }
+  return null;
+}
+
+/** A tab key from a file path or name: stable, short, and readable. */
+export function codeChannelHtmlViewKey(source: string): string {
+  return source.trim().replace(/^\.?\/+/, '').slice(0, 200) || 'page.html';
+}
+
+async function findActiveSlackCodeChannelForTask(taskId: string) {
   const [row] = await db
     .select({
       channel: slackCodeChannels,
@@ -239,8 +254,6 @@ export async function syncSlackCodeChannelForTask(params: {
       slackInstallations,
       eq(slackInstallations.id, slackCodeChannels.slackInstallationId),
     )
-    // Every task launched in the channel is bound to it through its Slack
-    // channel and thread, not only the task that opened it.
     .innerJoin(
       tasks,
       and(
@@ -250,12 +263,56 @@ export async function syncSlackCodeChannelForTask(params: {
     )
     .where(
       and(
-        eq(tasks.id, params.taskId),
+        eq(tasks.id, taskId),
         isNull(slackCodeChannels.archivedAt),
         eq(slackInstallations.isActive, true),
       ),
     )
     .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Shows an HTML document as its own tab in the task's Slack code channel, so
+ * the team can open a report, plan or static mockup without leaving Slack.
+ */
+export async function showSlackCodeChannelHtmlForTask(params: {
+  taskId: string;
+  viewKey: string;
+  name?: string;
+  html: string;
+}): Promise<
+  | { codeChannel: false }
+  | { codeChannel: true; shown: true; viewId: string | null }
+  | { codeChannel: true; shown: false; error: string }
+> {
+  const problem = codeChannelHtmlProblem(params.html);
+  const row = await findActiveSlackCodeChannelForTask(params.taskId);
+  if (!row) return { codeChannel: false };
+  if (problem) return { codeChannel: true, shown: false, error: problem };
+
+  const result = await new SlackNotifier(
+    row.botAccessToken,
+  ).setCodeChannelHtmlTab({
+    channelId: row.channel.channelId,
+    viewKey: codeChannelHtmlViewKey(params.viewKey),
+    ...(params.name ? { name: params.name } : {}),
+    html: params.html,
+  });
+  return result.ok
+    ? { codeChannel: true, shown: true, viewId: result.viewId }
+    : { codeChannel: true, shown: false, error: result.error };
+}
+
+export async function syncSlackCodeChannelForTask(params: {
+  taskId: string;
+  status?: CodeChannelTurnStatus;
+  headBranch?: string;
+  diff?: { content: string; baseBranch?: string; headBranch?: string };
+}): Promise<{ codeChannel: boolean }> {
+  // Every task launched in the channel is bound to it through its Slack
+  // channel and thread, not only the task that opened it.
+  const row = await findActiveSlackCodeChannelForTask(params.taskId);
   if (!row) return { codeChannel: false };
 
   const { channel } = row;
