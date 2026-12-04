@@ -657,6 +657,30 @@ export class SlackNotifier {
     return result.ok;
   }
 
+  /** agents.conversations.setView with type html: a self-contained HTML
+   * document shown as its own channel tab. The same view_key updates the
+   * same tab. */
+  public async setCodeChannelHtmlTab(params: {
+    channelId: string;
+    viewKey: string;
+    name?: string;
+    html: string;
+  }): Promise<{ ok: true; viewId: string | null } | { ok: false; error: string }> {
+    const result = await this.callCodeChannelApi(
+      'agents.conversations.setView',
+      {
+        channel_id: params.channelId,
+        type: 'html',
+        view_key: params.viewKey,
+        content: params.html,
+        ...(params.name ? { name: params.name.slice(0, 80) } : {}),
+      },
+    );
+    if (!result.ok) return result;
+    const viewId = result.response.view_id;
+    return { ok: true, viewId: typeof viewId === 'string' ? viewId : null };
+  }
+
   /** agents.conversations.setCommands. Replaces this agent's command set. */
   public async setCodeChannelCommands(params: {
     channelId: string;

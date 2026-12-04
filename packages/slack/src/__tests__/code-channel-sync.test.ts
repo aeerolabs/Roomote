@@ -4,6 +4,8 @@ vi.mock('@roomote/communication', () => ({
 }));
 
 import {
+  codeChannelHtmlProblem,
+  codeChannelHtmlViewKey,
   fitDiffForSlack,
   githubPullRequestTab,
   pullRequestTabsFor,
@@ -85,5 +87,31 @@ describe('slackPrStatusFor', () => {
     expect(slackPrStatusFor('draft', 'conflicting')).toBe('blocked');
     expect(slackPrStatusFor('open', 'clean')).toBe('open');
     expect(slackPrStatusFor('merged', 'conflicting')).toBe('merged');
+  });
+});
+
+describe('codeChannelHtmlProblem', () => {
+  it('accepts a full HTML document under the limit', () => {
+    expect(
+      codeChannelHtmlProblem('<!DOCTYPE html><html><body>Hi</body></html>'),
+    ).toBeNull();
+    expect(codeChannelHtmlProblem('<html lang="en"><body/></html>')).toBeNull();
+  });
+
+  it('rejects empty, fragment and oversized HTML', () => {
+    expect(codeChannelHtmlProblem('  ')).toMatch(/empty/);
+    expect(codeChannelHtmlProblem('<div>fragment</div>')).toMatch(/full/);
+    expect(
+      codeChannelHtmlProblem(`<!doctype html>${'x'.repeat(1_000_000)}`),
+    ).toMatch(/1 MB/);
+  });
+});
+
+describe('codeChannelHtmlViewKey', () => {
+  it('keys a tab by its path without a leading ./', () => {
+    expect(codeChannelHtmlViewKey('./reports/tests.html')).toBe(
+      'reports/tests.html',
+    );
+    expect(codeChannelHtmlViewKey('   ')).toBe('page.html');
   });
 });

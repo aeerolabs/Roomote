@@ -101,6 +101,10 @@ import { handleReportPlatformIssue } from './report-platform-issue.js';
 import { handleManageSourceControl } from './source-control.js';
 import { getArtifactConfig, getRoomoteConfig } from './config.js';
 import { handleSaveTaskMemory } from './task-memory.js';
+import {
+  handleShowInSlackChannelTab,
+  SHOW_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+} from './slack-channel-tab.js';
 import { handleUpdatePersonalization } from './user-personalization.js';
 import { ABOUT_ME_CONTENT } from './about-me.js';
 import { INTEGRATION_SETUP_CONTENT } from './integration-setup.js';
@@ -1402,6 +1406,47 @@ if (shouldRegisterTaskMemoryTool()) {
       annotations: { readOnlyHint: false },
     },
     async (input) => handleSaveTaskMemory(input),
+  );
+}
+
+if (process.env.ROOMOTE_TASK_RUN_ID) {
+  roomoteMcpServer.registerTool(
+    SHOW_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+    {
+      title: 'Show in Slack Channel Tab',
+      description:
+        'Show an HTML page as its own tab in this task’s Slack code channel, next to the Code and pull request tabs, so the team can open it without leaving Slack. ' +
+        'Use it when someone in a code channel asks to see a report, summary, plan, dashboard or static mockup as a page. ' +
+        'The page must be one self-contained HTML document of at most 1 MB (inline CSS, SVG and images as data URIs); Slack renders it sandboxed and blocks outside requests, so it is not a live app preview. ' +
+        'Write the file in the workspace and pass its path, or pass html directly. Calling again with the same path or name updates the same tab. ' +
+        'It only works when the task runs in a Slack code channel.',
+      inputSchema: {
+        path: z
+          .string()
+          .optional()
+          .describe(
+            'Path of the .html file to show, relative to the workspace. Pass this or html.',
+          ),
+        html: z
+          .string()
+          .optional()
+          .describe('A full HTML document to show. Pass this or path.'),
+        name: z
+          .string()
+          .max(80)
+          .optional()
+          .describe(
+            'Short tab label, such as "Test summary". Defaults to the file name.',
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (input) => handleShowInSlackChannelTab(input),
   );
 }
 

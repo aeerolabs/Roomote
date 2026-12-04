@@ -8,7 +8,10 @@ import {
   userFactory,
 } from '@roomote/db/server';
 
-import { syncSlackCodeChannelForTask } from '../code-channel-sync';
+import {
+  showSlackCodeChannelHtmlForTask,
+  syncSlackCodeChannelForTask,
+} from '../code-channel-sync';
 import {
   bindTaskToSlackCodeChannel,
   findSlackCodeChannel,
@@ -192,6 +195,24 @@ describe('Slack code channels over HTTP (mock Slack + database)', () => {
         head_branch: 'agent/fix-login',
       }),
     ]);
+
+    // An HTML page from the sandbox becomes its own tab.
+    await expect(
+      showSlackCodeChannelHtmlForTask({
+        taskId: task.id,
+        viewKey: './reports/tests.html',
+        name: 'Test summary',
+        html: '<!doctype html><html><body>All green</body></html>',
+      }),
+    ).resolves.toMatchObject({ codeChannel: true, shown: true });
+    state = await readState();
+    expect(state.codeChannels?.[0]?.views).toContainEqual(
+      expect.objectContaining({
+        type: 'html',
+        view_key: 'reports/tests.html',
+        name: 'Test summary',
+      }),
+    );
 
     // A later task started inside the channel follows it too.
     const followUpTask = await taskFactory.create({
