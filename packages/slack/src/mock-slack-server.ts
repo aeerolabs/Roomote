@@ -82,6 +82,7 @@ export type MockSlackCodeChannel = {
   originMessageTs?: string;
   contextBarItems?: unknown[];
   views?: Array<Record<string, unknown>>;
+  prStatus?: string;
   commands?: unknown[];
   archived?: boolean;
   summaryMessageTs?: string;
@@ -1187,10 +1188,13 @@ export class MockSlackServer {
         }
         if (path === 'agents.conversations.setProperties') {
           const codeChannelProps = jsonBody.code_channel as
-            | { context_bar_items?: unknown[] }
+            | { context_bar_items?: unknown[]; pr_status?: string }
             | undefined;
           if (codeChannelProps?.context_bar_items) {
             codeChannel.contextBarItems = codeChannelProps.context_bar_items;
+          }
+          if (codeChannelProps?.pr_status !== undefined) {
+            codeChannel.prStatus = codeChannelProps.pr_status;
           }
         } else if (path === 'agents.conversations.setView') {
           const views = (codeChannel.views ??= []);

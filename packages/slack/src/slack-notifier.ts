@@ -145,6 +145,14 @@ export type SlackCodeChannelContextBarItem = {
   url?: string;
 };
 
+/** code_channel.pr_status values Slack accepts; anything else is rejected. */
+export type SlackCodeChannelPrStatus =
+  | 'open'
+  | 'draft'
+  | 'merged'
+  | 'closed'
+  | 'blocked';
+
 export type SlackCodeChannelCommand = {
   /** Without the leading slash. */
   name: string;
@@ -590,16 +598,40 @@ export class SlackNotifier {
   }
 
   /** agents.conversations.setProperties: the context bar (max 5 items; the
-   * array replaces the current set). */
+   * array replaces the current set) and the channel's overall PR status. */
   public async setCodeChannelContextBar(params: {
     channelId: string;
     items: SlackCodeChannelContextBarItem[];
+    prStatus?: SlackCodeChannelPrStatus;
   }): Promise<boolean> {
     const result = await this.callCodeChannelApi(
       'agents.conversations.setProperties',
       {
         channel_id: params.channelId,
-        code_channel: { context_bar_items: params.items.slice(0, 5) },
+        code_channel: {
+          context_bar_items: params.items.slice(0, 5),
+          ...(params.prStatus ? { pr_status: params.prStatus } : {}),
+        },
+      },
+    );
+    return result.ok;
+  }
+
+  /** agents.conversations.setView with type pull_request: a PR tab Slack reads
+   * live from GitHub. Slack saves it and warns github_not_connected until the
+   * Slack Code GitHub App is installed and approved for the repository. */
+  public async setCodeChannelPullRequestTab(params: {
+    channelId: string;
+    viewKey: string;
+    prUrl: string;
+  }): Promise<boolean> {
+    const result = await this.callCodeChannelApi(
+      'agents.conversations.setView',
+      {
+        channel_id: params.channelId,
+        type: 'pull_request',
+        view_key: params.viewKey,
+        pr_url: params.prUrl,
       },
     );
     return result.ok;
