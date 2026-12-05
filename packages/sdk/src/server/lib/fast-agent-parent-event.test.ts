@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   answerQuestion: vi.fn(),
   buildSetupAdapter: vi.fn(() => ({ assertTaskLaunch: vi.fn() })),
   createLauncher: vi.fn(),
+  findCodeChannelForTask: vi.fn(),
   launchTask: vi.fn(),
   findSession: vi.fn(),
   bindConversation: vi.fn(),
@@ -285,6 +286,7 @@ vi.mock('@roomote/slack', async (importOriginal) => ({
   buildSlackPrReviewActionBlocks: mocks.buildSlackPrReviewActionBlocks,
   resolveSlackReactionNames: mocks.resolveSlackReactionNames,
   createFastAgentSlackLiveTaskLauncher: mocks.createLauncher,
+  findSlackCodeChannelForTask: mocks.findCodeChannelForTask,
 }));
 
 vi.mock('./task-runs/pr-review-action', () => ({
@@ -458,6 +460,7 @@ describe('deliverFastAgentParentEvent', () => {
       }),
     );
     mocks.createLauncher.mockReturnValue(mocks.launchTask);
+    mocks.findCodeChannelForTask.mockResolvedValue(null);
     mocks.findArtifacts.mockResolvedValue([
       {
         id: 'artifact-1',
@@ -1217,6 +1220,66 @@ describe('deliverFastAgentParentEvent', () => {
     );
     expect(mocks.releaseTurnLock).toHaveBeenCalledOnce();
   });
+
+  it("posts a task update in the task's open Slack code channel", async () => {
+    mocks.findCodeChannelForTask.mockResolvedValueOnce({
+      teamId: 'T123',
+      channelId: 'CCODE',
+      anchorTs: '300.001',
+      archivedAt: null,
+    });
+
+    await deliverFastAgentParentEvent({ parent, event });
+
+    expect(mocks.findCodeChannelForTask).toHaveBeenCalledWith('task-1');
+    expect(mocks.acquireTurnLock).toHaveBeenCalledWith({
+      conversation: parent.conversation,
+    });
+    expect(mocks.answerQuestion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversation: {
+          surface: 'slack',
+          workspaceId: 'T123',
+          conversationId: '300.001',
+          replyTarget: { channelId: 'CCODE', threadId: '300.001' },
+        },
+        canonicalConversation: parent.conversation,
+      }),
+    );
+    expect(mocks.createLauncher).toHaveBeenCalledWith(
+      expect.objectContaining({ channelId: 'CCODE', threadTs: '300.001' }),
+    );
+    expect(mocks.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'CCODE', thread_ts: '300.001' }),
+    );
+    expect(mocks.postMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'C123' }),
+    );
+  });
+
+  it.each([
+    { label: 'archived', archivedAt: new Date('2026-01-01'), teamId: 'T123' },
+    { label: 'in another workspace', archivedAt: null, teamId: 'T999' },
+  ])(
+    'keeps a task update in the thread when its code channel is $label',
+    async ({ archivedAt, teamId }) => {
+      mocks.findCodeChannelForTask.mockResolvedValueOnce({
+        teamId,
+        channelId: 'CCODE',
+        anchorTs: '300.001',
+        archivedAt,
+      });
+
+      await deliverFastAgentParentEvent({ parent, event });
+
+      expect(mocks.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'C123', thread_ts: '100.001' }),
+      );
+      expect(mocks.postMessage).not.toHaveBeenCalledWith(
+        expect.objectContaining({ channel: 'CCODE' }),
+      );
+    },
+  );
 
   it('delivers charts from queued Slack human follow-ups as native blocks', async () => {
     const chart = {
