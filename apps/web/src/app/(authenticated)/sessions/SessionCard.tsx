@@ -88,7 +88,7 @@ export function SessionCard({
     getUserDisplayName({
       name: session.ownerName,
       email: session.ownerEmail,
-    }) ?? 'Roomote';
+    }) ?? 'Kojo';
   const actorName =
     session.ownerKind === 'automation' && session.ownerAutomation
       ? formatAutomationLabel(session.ownerAutomation)

@@ -262,7 +262,7 @@ describe('Session detail page', () => {
       }),
     ).resolves.toEqual({
       title:
-        'Rotate the API keys across every production environment with... | Roomote',
+        'Rotate the API keys across every production environment with... | Kojo',
     });
   });
 

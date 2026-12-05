@@ -109,7 +109,7 @@ function toContextEnvironment(
 }
 
 function describeIntegration(id: string): string {
-  if (id === ROOMOTE_MCP_ID) return 'Roomote';
+  if (id === ROOMOTE_MCP_ID) return 'Kojo';
   if (isMemoryMcpServer(id)) return getMemoryMcpDisplayName(id);
   return getMcpIntegration(id)?.name ?? id;
 }

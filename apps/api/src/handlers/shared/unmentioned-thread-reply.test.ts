@@ -8,6 +8,8 @@ vi.mock('@roomote/cloud-agents/server/typesafe-judgment', () => ({
   evaluateTypeSafeJudgments: mockEvaluateTypeSafeJudgments,
 }));
 
+import { PRODUCT_NAME } from '@roomote/types';
+
 import {
   compareBigIntMessageIds,
   compareNumericMessageIds,
@@ -338,7 +340,7 @@ describe('resolveUnmentionedThreadReplyRouting', () => {
             mentionsSomebodyElse: false,
           },
           {
-            author: 'Roomote',
+            author: PRODUCT_NAME,
             text: 'I opened a PR with the fix.',
             mentionsRoomote: false,
             mentionsSomebodyElse: false,
@@ -393,7 +395,7 @@ describe('resolveUnmentionedThreadReplyRouting', () => {
     expect(
       state.thread.messages.map((message: { text: string }) => message.text),
     ).toEqual([
-      '@Roomote please fix the bug',
+      `@${PRODUCT_NAME} please fix the bug`,
       'I opened a PR with the fix.',
       // U3 never wrote in the thread, so it takes the next label after the
       // authors; an unresolved mention is still stripped of its id.

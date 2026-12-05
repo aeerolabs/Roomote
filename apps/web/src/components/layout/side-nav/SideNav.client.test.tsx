@@ -633,7 +633,7 @@ describe('SideNav recent sessions', () => {
     render(<SideNav />);
 
     expect(
-      screen.getByRole('img', { name: 'Roomote' }).closest('a'),
+      screen.getByRole('img', { name: 'Kojo' }).closest('a'),
     ).toHaveAttribute('href', '/');
   });
 });

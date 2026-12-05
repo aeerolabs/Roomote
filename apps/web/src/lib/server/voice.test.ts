@@ -38,6 +38,8 @@ vi.mock('./env', () => ({
   areCuratedIntegrationsDisabled: () => false,
 }));
 
+import { PRODUCT_NAME } from '@roomote/types';
+
 import {
   cleanVoiceTranscript,
   createVoiceLiveSession,
@@ -141,7 +143,7 @@ describe('createVoiceLiveSession', () => {
     expect(JSON.parse(String(request.body))).toEqual({
       model: 'gpt-4o-mini-tts',
       voice: 'marin',
-      input: "Hi, I'm Roomote. Let's build something great.",
+      input: `Hi, I'm ${PRODUCT_NAME}. Let's build something great.`,
       response_format: 'mp3',
     });
   });

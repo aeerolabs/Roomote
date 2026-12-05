@@ -56,7 +56,7 @@ type SlackAppManifestInput = {
 
 export function buildSlackAppManifest({
   publicOrigin,
-  appName = 'Roomote',
+  appName = 'Kojo',
 }: SlackAppManifestInput) {
   const origin = publicOrigin.replace(/\/+$/, '');
   const webhookUrl = `${origin}/api/webhooks/slack`;

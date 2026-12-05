@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from '@roomote/types';
+
 import {
   buildSlackAccountLinkConnectMessage,
   postSlackAccountLinkThreadReply,
@@ -75,13 +77,13 @@ describe('buildSlackAccountLinkConnectMessage', () => {
     const message = buildSlackAccountLinkConnectMessage('auth-token');
 
     expect(message).toMatchObject({
-      text: '👋 Hi! Let me help you get started with Roomote.',
+      text: `👋 Hi! Let me help you get started with ${PRODUCT_NAME}.`,
       blocks: [
         {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: "Hi, I'm Roomote.\nI handle the operational engineering work that shows up in Slack: bug reports, escalations, regressions, repo questions, and small fixes.",
+            text: `Hi, I'm ${PRODUCT_NAME}.\nI handle the operational engineering work that shows up in Slack: bug reports, escalations, regressions, repo questions, and small fixes.`,
           },
         },
         { type: 'divider' },
@@ -89,7 +91,7 @@ describe('buildSlackAccountLinkConnectMessage', () => {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: '*To get started, I need to link your Slack and Roomote accounts.*\n\nThis links your identity so I can:\n• Associate tasks with you\n• Access your configured agents\n• Work with your authorized repositories',
+            text: `*To get started, I need to link your Slack and ${PRODUCT_NAME} accounts.*\n\nThis links your identity so I can:\n• Associate tasks with you\n• Access your configured agents\n• Work with your authorized repositories`,
           },
         },
         {

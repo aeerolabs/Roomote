@@ -102,7 +102,7 @@ describe('getComposerSuggestionCommand', () => {
     expect(call.userId).toBe('user-1');
     expect(call.prompt).toContain('User: Fix the login redirect');
     expect(call.prompt).toContain(
-      'Roomote: Done. The redirect now preserves the return URL.',
+      'Kojo: Done. The redirect now preserves the return URL.',
     );
     expect(call.prompt).not.toContain('tool output that must not leak');
   });
