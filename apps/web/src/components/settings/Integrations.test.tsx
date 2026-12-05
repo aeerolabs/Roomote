@@ -1510,7 +1510,7 @@ describe('Integrations settings', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Enable Pylon so this deployment can access customer issues, message history, and account context from Roomote tasks.',
+        'Enable Pylon so this deployment can access customer issues, message history, and account context from Kojo tasks.',
       ),
     ).toBeInTheDocument();
     expect(

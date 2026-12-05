@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as suggestionLaunch from '../../tasks/suggestion-launch.js';
 import * as suggestionStart from '../suggestion-start.js';
-import type { FastAgentConversation } from '@roomote/types';
+import { PRODUCT_NAME, type FastAgentConversation } from '@roomote/types';
 import { findSessionAttentionNotificationReply } from '@roomote/sdk/server';
 import { continueSessionAttentionReply } from '../../tasks/continue-session-attention-reply.js';
 
@@ -2097,7 +2097,7 @@ describe('Teams webhook handler', () => {
         serviceUrl: 'https://smba.trafficmanager.net/amer/',
         tenantId: 'tenant-1',
         text: expect.stringContaining(
-          'link your Microsoft Teams and Roomote accounts',
+          `link your Microsoft Teams and ${PRODUCT_NAME} accounts`,
         ),
         textFormat: 'markdown',
         userId: '29:user',

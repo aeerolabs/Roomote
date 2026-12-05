@@ -69,9 +69,9 @@ Content guidance:
 
 Context guidance:
 - The task was started by {user}
-- The AI coding assistant is called Roomote
+- The AI coding assistant is called Kojo
 - The user knows the conversation exists in the context of an AI coding assistant
-- The user is consulting this summary to quickly review the highlights of a conversation, mostly one that someone else had with Roomote
+- The user is consulting this summary to quickly review the highlights of a conversation, mostly one that someone else had with Kojo
 
 Here is the conversation:
 `;
@@ -207,7 +207,7 @@ function buildConversationText(
 ): string {
   let conversationText = '';
   const assignedLabels = new Map<string, string>();
-  const usedLabels = new Set<string>(['Roomote']);
+  const usedLabels = new Set<string>(['Kojo']);
   let anonymousParticipantCount = 0;
 
   for (const message of messages) {
@@ -216,7 +216,7 @@ function buildConversationText(
       continue;
     }
 
-    let speakerLabel = 'Roomote';
+    let speakerLabel = 'Kojo';
 
     if (message.role === 'user') {
       const identity = {

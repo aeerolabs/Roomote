@@ -1009,7 +1009,7 @@ export async function listSessionBrowserAttentionEvents(input: {
             ? 'I ran into a problem'
             : presentationKind === 'input'
               ? 'I need your input'
-              : row.sessionTitle || 'Roomote',
+              : row.sessionTitle || 'Kojo',
         body,
         href: row.taskId
           ? `/task/${row.taskId}`

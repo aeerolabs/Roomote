@@ -8,6 +8,7 @@
 
 import { evaluateTypeSafeJudgments } from '@roomote/cloud-agents/server/typesafe-judgment';
 import { REPLY_ADDRESSEE_QUESTION } from '@roomote/cloud-agents/server/judgment-questions';
+import { PRODUCT_NAME } from '@roomote/types';
 
 /**
  * One mention in a message's text, resolved by the provider so the judgment
@@ -277,13 +278,14 @@ function buildReplyAddresseeState(params: {
     return label;
   };
   const authorLabel = (message: UnmentionedThreadHistoryMessage): string => {
-    if (message.isBot) return 'Roomote';
+    // Must match the bot author label named in REPLY_ADDRESSEE_QUESTION.
+    if (message.isBot) return PRODUCT_NAME;
     if (!message.authorUserId) return 'other app';
     if (message.authorUserId === params.senderUserId) return 'reply author';
     return participantLabel(message.authorUserId);
   };
   const mentionLabel = (mention: UnmentionedThreadMention): string => {
-    if (mention.isBot) return '@Roomote';
+    if (mention.isBot) return `@${PRODUCT_NAME}`;
     if (!mention.userId) return '@someone else';
     if (mention.userId === params.senderUserId) return '@reply author';
     return `@${participantLabel(mention.userId)}`;

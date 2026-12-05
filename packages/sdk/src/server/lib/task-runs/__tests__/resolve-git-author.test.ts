@@ -97,7 +97,7 @@ describe('resolveGitAuthor', () => {
     );
 
     expect(result).toEqual({
-      name: 'Roomote',
+      name: PRODUCT_NAME,
       email: 'roomote@roomote.dev',
     });
   });

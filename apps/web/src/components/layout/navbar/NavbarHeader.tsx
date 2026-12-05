@@ -37,7 +37,7 @@ export const NavbarHeader = ({ className, ...props }: NavbarHeaderProps) => {
         <Link href="/" className="shrink-0">
           <Image
             src={MOBILE_HEADER_LOGO_SRC}
-            alt="Roomote"
+            alt="Kojo"
             width={28}
             height={28}
             priority

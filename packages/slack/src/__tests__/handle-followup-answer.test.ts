@@ -129,6 +129,8 @@ vi.mock('../thread-footer', () => ({
   getSlackThreadFooterText: mockGetSlackThreadFooterText,
 }));
 
+import { PRODUCT_NAME } from '@roomote/types';
+
 import { handleFollowupAnswer } from '../handle-followup-answer';
 import type { SlackInteractivePayload } from '../types';
 
@@ -299,7 +301,7 @@ describe('handleFollowupAnswer', () => {
       expect.objectContaining({
         body: JSON.stringify({
           replace_original: false,
-          text: 'Please link your Roomote account before using this button.',
+          text: `Please link your ${PRODUCT_NAME} account before using this button.`,
         }),
       }),
     );

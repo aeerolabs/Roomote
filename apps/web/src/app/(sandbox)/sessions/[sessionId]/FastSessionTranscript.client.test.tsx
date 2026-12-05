@@ -4368,7 +4368,7 @@ describe('FastSessionTranscript', () => {
       'Rotate the API keys across every production environment without downtime',
     );
     expect(document.title).toBe(
-      'Rotate the API keys across every production environment with... | Roomote',
+      'Rotate the API keys across every production environment with... | Kojo',
     );
     await waitFor(() =>
       expect(invalidateQueries).toHaveBeenCalledWith({

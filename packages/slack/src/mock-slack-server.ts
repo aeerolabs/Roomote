@@ -74,6 +74,20 @@ export type MockSlackCreatedManifest = {
   manifest: Record<string, unknown>;
 };
 
+export type MockSlackCodeChannel = {
+  id: string;
+  sessionId?: string;
+  name?: string;
+  originChannelId?: string;
+  originMessageTs?: string;
+  contextBarItems?: unknown[];
+  views?: Array<Record<string, unknown>>;
+  prStatus?: string;
+  commands?: unknown[];
+  archived?: boolean;
+  summaryMessageTs?: string;
+};
+
 export type MockSlackState = {
   team: MockSlackTeam;
   acceptedBotTokens?: string[];
@@ -94,6 +108,10 @@ export type MockSlackState = {
     status: string;
     title?: string;
   }>;
+  /** Code channels opened through agents.conversations.create. */
+  codeChannels?: MockSlackCodeChannel[];
+  /** Canvases made through canvases.create and changed by canvases.edit. */
+  canvases?: Array<{ id: string; title?: string; markdown: string }>;
   /**
    * Bearer tokens accepted by app-config endpoints (`apps.manifest.create`).
    * Slack app configuration tokens live in a different token space than bot
@@ -920,13 +938,20 @@ export class MockSlackServer {
           ts,
           payload: {
             channel: jsonBody.channel,
-            thread_ts: jsonBody.thread_ts,
+            // Slack documents thread_ts "0" as a top-level stream.
+            ...(jsonBody.thread_ts && jsonBody.thread_ts !== '0'
+              ? { thread_ts: jsonBody.thread_ts }
+              : {}),
             text: String(jsonBody.markdown_text ?? ''),
           },
           ephemeral: false,
         });
         // Slack starts (or resumes) the thread's agent session with each stream.
-        const threadTs = String(jsonBody.thread_ts ?? '');
+        // A top-level stream ("0") belongs to the channel-wide session.
+        const threadTs =
+          jsonBody.thread_ts && jsonBody.thread_ts !== '0'
+            ? String(jsonBody.thread_ts)
+            : '';
         const sessions = (this.state.agentSessions ??= []);
         const session = sessions.find(
           (entry) =>
@@ -1076,6 +1101,227 @@ export class MockSlackServer {
           messages,
           has_more: false,
         });
+        return;
+      }
+
+      case 'GET conversations.history': {
+        const channel = url.searchParams.get('channel') ?? '';
+        const oldest = url.searchParams.get('oldest');
+        const latest = url.searchParams.get('latest');
+        const inclusive = url.searchParams.get('inclusive') === 'true';
+        const messages = sortMessages(
+          (this.state.messages ?? []).filter((entry) => {
+            if (entry.channel !== channel || entry.ephemeral) return false;
+            // History lists top-level messages only.
+            if (entry.thread_ts && entry.thread_ts !== entry.ts) return false;
+            const numericTs = parseTs(entry.ts);
+            if (oldest) {
+              const oldestTs = parseTs(oldest);
+              if (inclusive ? numericTs < oldestTs : numericTs <= oldestTs) {
+                return false;
+              }
+            }
+            if (latest) {
+              const latestTs = parseTs(latest);
+              if (inclusive ? numericTs > latestTs : numericTs >= latestTs) {
+                return false;
+              }
+            }
+            return true;
+          }),
+        )
+          .reverse()
+          .map<SlackThreadMessage>((entry) => ({
+            user: entry.user,
+            username: entry.username,
+            text: entry.text,
+            ts: entry.ts,
+            bot_id: entry.bot_id,
+            type: entry.type,
+            ...(entry.blocks ? { blocks: entry.blocks } : {}),
+          }));
+        json(response, 200, { ok: true, messages, has_more: false });
+        return;
+      }
+
+      case 'POST agents.conversations.create': {
+        const codeChannels = (this.state.codeChannels ??= []);
+        const sessionId =
+          typeof jsonBody.session_id === 'string'
+            ? jsonBody.session_id
+            : undefined;
+        const existing = sessionId
+          ? codeChannels.find((entry) => entry.sessionId === sessionId)
+          : undefined;
+        if (existing) {
+          json(response, 200, { ok: true, channel_id: existing.id });
+          return;
+        }
+        const id = `CCODE${String(codeChannels.length + 1).padStart(4, '0')}`;
+        codeChannels.push({
+          id,
+          ...(sessionId ? { sessionId } : {}),
+          ...(typeof jsonBody.name === 'string' ? { name: jsonBody.name } : {}),
+          ...(typeof jsonBody.origin_channel_id === 'string'
+            ? { originChannelId: jsonBody.origin_channel_id }
+            : {}),
+          ...(typeof jsonBody.origin_message_ts === 'string'
+            ? { originMessageTs: jsonBody.origin_message_ts }
+            : {}),
+        });
+        this.state.channels = [
+          ...this.state.channels,
+          { id, name: `code-${id.toLowerCase()}` },
+        ];
+        json(response, 200, { ok: true, channel_id: id });
+        return;
+      }
+
+      case 'POST canvases.create': {
+        const canvases = (this.state.canvases ??= []);
+        const id = `FCANVAS${String(canvases.length + 1).padStart(4, '0')}`;
+        const content = jsonBody.document_content as
+          | { markdown?: unknown }
+          | undefined;
+        canvases.push({
+          id,
+          ...(typeof jsonBody.title === 'string'
+            ? { title: jsonBody.title }
+            : {}),
+          markdown: typeof content?.markdown === 'string' ? content.markdown : '',
+        });
+        json(response, 200, { ok: true, canvas_id: id });
+        return;
+      }
+
+      case 'POST canvases.edit': {
+        const canvas = (this.state.canvases ?? []).find(
+          (entry) => entry.id === String(jsonBody.canvas_id ?? ''),
+        );
+        if (!canvas) {
+          json(response, 200, { ok: false, error: 'canvas_not_found' });
+          return;
+        }
+        const changes = Array.isArray(jsonBody.changes)
+          ? (jsonBody.changes as Array<Record<string, unknown>>)
+          : [];
+        const change = changes[0];
+        const content = change?.document_content as
+          | { markdown?: unknown }
+          | undefined;
+        if (
+          changes.length !== 1 ||
+          change?.operation !== 'replace' ||
+          change.section_id !== undefined ||
+          typeof content?.markdown !== 'string'
+        ) {
+          json(response, 200, { ok: false, error: 'invalid_arguments' });
+          return;
+        }
+        canvas.markdown = content.markdown;
+        json(response, 200, { ok: true });
+        return;
+      }
+
+      case 'POST agents.conversations.listViews': {
+        const codeChannel = (this.state.codeChannels ?? []).find(
+          (entry) => entry.id === String(jsonBody.channel_id ?? ''),
+        );
+        if (!codeChannel) {
+          json(response, 200, { ok: false, error: 'not_agent_channel' });
+          return;
+        }
+        // Like Slack: canvas views carry no view_key, and their file_id is
+        // the canvas itself.
+        const sessionViews = (codeChannel.views ?? []).map((view) => {
+          const type = String(view.type ?? 'html');
+          const keyed = type !== 'canvas' && type !== 'diff';
+          return {
+            view_id: view.view_id,
+            type,
+            content_version: 1,
+            ...(keyed && typeof view.view_key === 'string'
+              ? { view_key: view.view_key }
+              : {}),
+            ...(typeof view.name === 'string' ? { name: view.name } : {}),
+            ...(type === 'canvas' ? { file_id: view.canvas_id } : {}),
+          };
+        });
+        json(response, 200, { ok: true, session_views: sessionViews });
+        return;
+      }
+
+      case 'POST agents.conversations.setProperties':
+      case 'POST agents.conversations.setView':
+      case 'POST agents.conversations.setCommands':
+      case 'POST agents.conversations.archive': {
+        const codeChannel = (this.state.codeChannels ?? []).find(
+          (entry) => entry.id === String(jsonBody.channel_id ?? ''),
+        );
+        if (!codeChannel) {
+          json(response, 200, { ok: false, error: 'not_agent_channel' });
+          return;
+        }
+        if (path === 'agents.conversations.setProperties') {
+          const codeChannelProps = jsonBody.code_channel as
+            | { context_bar_items?: unknown[]; pr_status?: string }
+            | undefined;
+          if (codeChannelProps?.context_bar_items) {
+            codeChannel.contextBarItems = codeChannelProps.context_bar_items;
+          }
+          if (codeChannelProps?.pr_status !== undefined) {
+            codeChannel.prStatus = codeChannelProps.pr_status;
+          }
+        } else if (path === 'agents.conversations.setView') {
+          const views = (codeChannel.views ??= []);
+          const type = String(jsonBody.type ?? 'html');
+          // Slack ignores view_key for canvases; the canvas is the identity.
+          const key =
+            type === 'diff'
+              ? 'diff'
+              : type === 'canvas'
+                ? `canvas:${String(jsonBody.canvas_id)}`
+                : String(jsonBody.view_key);
+          if (
+            type === 'canvas' &&
+            !(this.state.canvases ?? []).some(
+              (canvas) => canvas.id === jsonBody.canvas_id,
+            )
+          ) {
+            json(response, 200, { ok: false, error: 'canvas_not_found' });
+            return;
+          }
+          const index = views.findIndex((view) => view.key === key);
+          const viewId =
+            index >= 0
+              ? views[index]?.view_id
+              : `VVIEW${String(views.length + 1).padStart(4, '0')}`;
+          const view = { key, view_id: viewId, ...jsonBody };
+          if (index >= 0) views[index] = view;
+          else views.push(view);
+          json(response, 200, {
+            ok: true,
+            channel_id: codeChannel.id,
+            view_id: viewId,
+            type,
+            ...(type === 'canvas' ? { canvas_id: jsonBody.canvas_id } : {}),
+          });
+          return;
+        } else if (path === 'agents.conversations.setCommands') {
+          codeChannel.commands = Array.isArray(jsonBody.commands)
+            ? jsonBody.commands
+            : [];
+        } else {
+          if (codeChannel.archived) {
+            json(response, 200, { ok: false, error: 'already_archived' });
+            return;
+          }
+          codeChannel.archived = true;
+          if (typeof jsonBody.summary_message_ts === 'string') {
+            codeChannel.summaryMessageTs = jsonBody.summary_message_ts;
+          }
+        }
+        json(response, 200, { ok: true });
         return;
       }
 

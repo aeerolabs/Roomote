@@ -194,7 +194,7 @@ describe('generateTaskSummaryCommand', () => {
       'Alan Turing (task starter): Please help me implement task run message persistence.',
     );
     expect(prompt).toContain(
-      'Roomote: Implemented Postgres persistence and wired historical hydration.',
+      'Kojo: Implemented Postgres persistence and wired historical hydration.',
     );
 
     // Verify the prompt uses the task creator's name, not the viewer's
@@ -331,7 +331,7 @@ describe('generateTaskSummaryCommand', () => {
     expect(prompt).toContain(
       'Alan Turing (task starter): Please summarize the actual conversation only.',
     );
-    expect(prompt).toContain('Roomote: Assistant message 0');
+    expect(prompt).toContain('Kojo: Assistant message 0');
     expect(prompt).not.toContain(
       'Internal reasoning that should never appear in summary input.',
     );
@@ -461,7 +461,7 @@ describe('generateTaskSummaryCommand', () => {
       'Robin Reviewer: I think the issue is speaker attribution.',
     );
     expect(prompt).toContain(
-      'Roomote: I will update the transcript serialization.',
+      'Kojo: I will update the transcript serialization.',
     );
     expect(
       prompt.indexOf(
@@ -477,7 +477,7 @@ describe('generateTaskSummaryCommand', () => {
         'Robin Reviewer: I think the issue is speaker attribution.',
       ),
     ).toBeLessThan(
-      prompt.indexOf('Roomote: I will update the transcript serialization.'),
+      prompt.indexOf('Kojo: I will update the transcript serialization.'),
     );
   });
 });

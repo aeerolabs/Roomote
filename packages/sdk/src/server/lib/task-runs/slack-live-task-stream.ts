@@ -1,5 +1,8 @@
 import {
   renderSlackLiveTaskCard,
+  showSlackCodeChannelCanvasForTask,
+  showSlackCodeChannelHtmlForTask,
+  syncSlackCodeChannelForTask,
   type SlackLiveTaskCardRenderResult,
   type SlackLiveTaskCardRenderStatus,
 } from '@roomote/slack';
@@ -43,11 +46,79 @@ export async function renderSlackLiveTaskCardForRun(
     });
   }
 
-  return renderSlackLiveTaskCard({
-    taskId: run.taskId,
-    status: input.status,
-    ...(input.details ? { details: input.details } : {}),
-    ...(input.output ? { output: input.output } : {}),
-    taskTitle: run.task?.title,
+  const [rendered, codeChannelSync] = await Promise.all([
+    renderSlackLiveTaskCard({
+      taskId: run.taskId,
+      status: input.status,
+      ...(input.details ? { details: input.details } : {}),
+      ...(input.output ? { output: input.output } : {}),
+      taskTitle: run.task?.title,
+    }),
+    syncSlackCodeChannelForTask({
+      taskId: run.taskId,
+      status: input.status,
+    }).catch(() => ({ codeChannel: false })),
+  ]);
+  return codeChannelSync.codeChannel
+    ? { ...rendered, codeChannel: true }
+    : rendered;
+}
+
+/**
+ * The sandbox's branch diff for a task's Slack code channel (its Code tab).
+ * Credentials stay in the control plane; the worker only sends the diff text.
+ */
+export async function publishSlackCodeChannelDiffForRun(
+  runId: number,
+  input: { diff: string; baseBranch?: string; headBranch?: string },
+): Promise<{ codeChannel: boolean }> {
+  const run = await db.query.taskRuns.findFirst({
+    where: eq(taskRuns.id, runId),
+    columns: { taskId: true },
   });
+  if (!run) return { codeChannel: false };
+
+  return syncSlackCodeChannelForTask({
+    taskId: run.taskId,
+    ...(input.headBranch ? { headBranch: input.headBranch } : {}),
+    diff: {
+      content: input.diff,
+      ...(input.baseBranch ? { baseBranch: input.baseBranch } : {}),
+      ...(input.headBranch ? { headBranch: input.headBranch } : {}),
+    },
+  });
+}
+
+/**
+ * An HTML document from the task's sandbox, shown as its own tab in the
+ * task's Slack code channel. Credentials stay in the control plane.
+ */
+export async function showSlackCodeChannelHtmlForRun(
+  runId: number,
+  input: { viewKey: string; name?: string; html: string },
+): ReturnType<typeof showSlackCodeChannelHtmlForTask> {
+  const run = await db.query.taskRuns.findFirst({
+    where: eq(taskRuns.id, runId),
+    columns: { taskId: true },
+  });
+  if (!run) return { codeChannel: false };
+
+  return showSlackCodeChannelHtmlForTask({ taskId: run.taskId, ...input });
+}
+
+/**
+ * Markdown from the task's sandbox, shown as a Slack canvas in its own tab of
+ * the task's code channel. Credentials stay in the control plane.
+ */
+export async function showSlackCodeChannelCanvasForRun(
+  runId: number,
+  input: { title: string; markdown: string },
+): ReturnType<typeof showSlackCodeChannelCanvasForTask> {
+  const run = await db.query.taskRuns.findFirst({
+    where: eq(taskRuns.id, runId),
+    columns: { taskId: true },
+  });
+  if (!run) return { codeChannel: false };
+
+  return showSlackCodeChannelCanvasForTask({ taskId: run.taskId, ...input });
 }
