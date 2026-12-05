@@ -4,7 +4,7 @@
  * Use these instead of hard-coding the product name so a future rename
  * only requires changing these values.
  */
-export const PRODUCT_NAME = 'Roomote';
+export const PRODUCT_NAME = 'Kojo';
 
 /** Provenance line on pull requests the agent opens without a linked human. */
 export const PR_CREATED_BY_LINE = 'Created by Kojo.';

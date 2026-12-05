@@ -147,7 +147,7 @@ describe('createSlackAppFromManifestCommand', () => {
     const body = JSON.parse(String(createInit.body)) as { manifest: string };
     const manifest = JSON.parse(body.manifest);
     expect(manifest).toMatchObject({
-      display_information: { name: 'Roomote' },
+      display_information: { name: 'Kojo' },
       features: {
         agent_view: {
           agent_description: 'Cloud coding agents for all',

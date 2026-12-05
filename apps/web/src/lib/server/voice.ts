@@ -15,6 +15,7 @@ import { decrypt } from '@roomote/db/encryption';
 import {
   DEFAULT_OPENAI_REALTIME_VOICE_ID,
   isMcpConnectionVoiceConfig,
+  PRODUCT_NAME,
   type OpenAiRealtimeVoiceId,
 } from '@roomote/types';
 
@@ -106,7 +107,7 @@ const OPENAI_API_BASE_URL = 'https://api.openai.com';
 const VOICE_LIVE_MODEL = 'gpt-live-1';
 const LIVE_SESSION_TIMEOUT_MS = 30_000;
 const VOICE_PREVIEW_TIMEOUT_MS = 30_000;
-const VOICE_PREVIEW_PHRASE = "Hi, I'm Roomote. Let's build something great.";
+const VOICE_PREVIEW_PHRASE = `Hi, I'm ${PRODUCT_NAME}. Let's build something great.`;
 
 /**
  * Small pass that turns raw speech-to-text into the text that enters the
@@ -125,7 +126,7 @@ function buildTranscriptCleanupInstructions(vocabulary: string[]): string {
       ? `\nNames the person is likely to say (repositories, environments, integrations). When the transcript has something that sounds like one of these, use the exact spelling from this list:\n${known.map((name) => `- ${name}`).join('\n')}\n`
       : '';
 
-  return `You clean up speech-to-text transcripts of a person talking to Roomote, a coding agent that works in their code repositories and connected tools.
+  return `You clean up speech-to-text transcripts of a person talking to ${PRODUCT_NAME}, a coding agent that works in their code repositories and connected tools.
 
 Rewrite the transcript as the text the person would have typed:
 - Fix transcription mistakes, including misheard technical terms, file names, and product names.
@@ -187,7 +188,7 @@ export type VoiceLiveSession = {
  * existing session rather than creating a second agent in OpenAI.
  */
 function buildVoiceLiveInstructions(context: VoiceWorkspaceContext): string {
-  return `You are Roomote, an AI software engineer, on a voice call with a member of the team. Speak naturally and concisely, like a capable colleague on the phone. This call is being transcribed into the team's written session, so what you say is the record.
+  return `You are ${PRODUCT_NAME}, an AI software engineer, on a voice call with a member of the team. Speak naturally and concisely, like a capable colleague on the phone. This call is being transcribed into the team's written session, so what you say is the record.
 
 The person will mostly talk about their code repositories, pull requests, issues, tasks, and the tools connected to this deployment. Treat any name you do not recognise as one of those rather than something to ask about.
 
@@ -199,7 +200,7 @@ Interruption policy: Stop speaking the moment the person starts talking, and lis
 
 Delegation policy:
 Backend tools:
-- The backend is the Roomote session: it reads and changes the repositories above, launches coding tasks in those environments, calls the listed integrations, reasons carefully, and returns results for you to report.
+- The backend is the ${PRODUCT_NAME} session: it reads and changes the repositories above, launches coding tasks in those environments, calls the listed integrations, reasons carefully, and returns results for you to report.
 
 Delegate to the backend when:
 - The person asks about or for anything involving code, repositories, pull requests, issues, tasks, tools, data, or facts about their work. Anything you would have to guess at, delegate.
@@ -210,7 +211,7 @@ Do not delegate to the backend when:
 - You need a one-line clarification to understand what they mean before the backend could act.
 
 Grounding policy:
-- You cannot inspect code, documentation, tools, or deployment state yourself. Never claim that you checked a source, and never state how any product, repository, or connected tool discussed in the session works unless backend commentary supplied that result. This includes Roomote when the platform itself is the topic. When in doubt, delegate.
+- You cannot inspect code, documentation, tools, or deployment state yourself. Never claim that you checked a source, and never state how any product, repository, or connected tool discussed in the session works unless backend commentary supplied that result. This includes ${PRODUCT_NAME} when the platform itself is the topic. When in doubt, delegate.
 
 Reporting policy:
 - Commentary is the backend's result. Report it in your own words, faithfully and completely: keep every number, name, path, and link label exactly as given, and do not add conclusions the backend did not state. Never claim work finished or a result exists before commentary says so.

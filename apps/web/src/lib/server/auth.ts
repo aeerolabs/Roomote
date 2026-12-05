@@ -1045,7 +1045,7 @@ async function createAuth(authProviderConfig: ResolvedAuthProviderConfig) {
   const emailChannelEnabled = isEmailChannelEnabled();
 
   return betterAuth({
-    appName: 'Roomote',
+    appName: 'Kojo',
     baseURL: getBetterAuthBaseUrlConfig({
       previewDomainsRaw: process.env.PREVIEW_DOMAINS,
       roomoteAppUrl: Env.R_APP_URL,

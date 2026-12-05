@@ -1,5 +1,9 @@
 import { question } from '@roo-code/judgement';
-import type { CodingModelRoutingRule, TaskModelOption } from '@roomote/types';
+import {
+  PRODUCT_NAME,
+  type CodingModelRoutingRule,
+  type TaskModelOption,
+} from '@roomote/types';
 
 import {
   CRITERIA_MET_QUESTION,
@@ -137,12 +141,12 @@ export const JUDGMENT_DECISION_DEFINITIONS = {
         messages: [
           {
             author: 'reply author',
-            text: '@Roomote can you check why the staging deploy is stuck?',
+            text: `@${PRODUCT_NAME} can you check why the staging deploy is stuck?`,
             mentionsRoomote: true,
             mentionsSomebodyElse: false,
           },
           {
-            author: 'Roomote',
+            author: PRODUCT_NAME,
             text: 'The deploy is waiting on a failed migration. Want me to roll it back or retry it?',
             mentionsRoomote: false,
             mentionsSomebodyElse: false,
