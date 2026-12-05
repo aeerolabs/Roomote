@@ -23,10 +23,10 @@ describe('Logo', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the default Roomote brand mark for normal sessions', () => {
+  it('renders the default Kojo brand mark for normal sessions', () => {
     render(<Logo />);
 
-    expect(screen.getByAltText('Roomote logo')).toHaveAttribute(
+    expect(screen.getByAltText('Kojo logo')).toHaveAttribute(
       'src',
       '/logos/r.svg',
     );

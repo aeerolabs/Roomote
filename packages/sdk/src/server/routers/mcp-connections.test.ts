@@ -1,4 +1,8 @@
-import type { AuthTokenContext, RunTokenContext } from '@roomote/types';
+import {
+  PRODUCT_NAME,
+  type AuthTokenContext,
+  type RunTokenContext,
+} from '@roomote/types';
 
 const mockEnv = vi.hoisted(() => ({
   APP_ENV: 'development',
@@ -341,7 +345,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
 
     expect(result.exa).toEqual({
       url: 'https://api.preview.roomote.run/api/mcp/exa',
-      headers: { 'X-MCP-Client': 'Roomote' },
+      headers: { 'X-MCP-Client': PRODUCT_NAME },
       cacheRevision: expect.any(String),
     });
     expect(JSON.stringify(result)).not.toContain('exa-secret');
@@ -356,7 +360,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
 
     expect(result.servers.exa).toEqual({
       url: 'https://api.preview.roomote.run/api/mcp/exa',
-      headers: { 'X-MCP-Client': 'Roomote' },
+      headers: { 'X-MCP-Client': PRODUCT_NAME },
     });
     expect(mockGetValidAccessToken).not.toHaveBeenCalled();
   });
@@ -578,7 +582,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         notion: {
           url: 'https://api.preview.roomote.run/api/mcp/notion',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -632,7 +636,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
           [mcpId]: {
             url: `https://api.preview.roomote.run/api/mcp/${mcpId}`,
             headers: {
-              'X-MCP-Client': 'Roomote',
+              'X-MCP-Client': PRODUCT_NAME,
             },
           },
           ...httpBrokerServers(),
@@ -661,7 +665,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         posthog: {
           url: 'https://api.preview.roomote.run/api/mcp/posthog',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -712,7 +716,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         snowflake: {
           url: 'https://api.preview.roomote.run/api/mcp/snowflake',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -743,7 +747,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         asana: {
           url: 'https://api.preview.roomote.run/api/mcp/asana',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -775,7 +779,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         grafana: {
           url: 'https://api.preview.roomote.run/api/mcp/grafana',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -806,7 +810,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         granola: {
           url: 'https://api.preview.roomote.run/api/mcp/granola',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -838,7 +842,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         exa: {
           url: 'https://api.preview.roomote.run/api/mcp/exa',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -896,7 +900,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         vercel: {
           url: 'https://api.preview.roomote.run/api/mcp/vercel',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -928,7 +932,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         neon: {
           url: 'https://api.preview.roomote.run/api/mcp/neon',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -961,7 +965,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         jira: {
           url: 'https://api.preview.roomote.run/api/mcp/jira',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -994,7 +998,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         supabase: {
           url: 'https://api.preview.roomote.run/api/mcp/supabase',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(),
@@ -1011,7 +1015,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         notion: {
           url: '/api/mcp/notion',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
         ...httpBrokerServers(''),
@@ -1034,7 +1038,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         notion: {
           url: 'https://api.preview.roomote.run/api/mcp/notion',
           headers: {
-            'X-MCP-Client': 'Roomote',
+            'X-MCP-Client': PRODUCT_NAME,
           },
         },
       },
@@ -1065,7 +1069,7 @@ describe('mcpConnectionsRouter.getMcpServerConfigs', () => {
         ...httpBrokerServers(),
         notion: {
           url: 'https://api.preview.roomote.run/api/mcp/notion',
-          headers: { 'X-MCP-Client': 'Roomote' },
+          headers: { 'X-MCP-Client': PRODUCT_NAME },
         },
       },
     });
@@ -1329,7 +1333,7 @@ describe('custom MCP server delivery', () => {
       const expected = {
         'http-integrations': {
           url: 'https://api.example.com/api/mcp/custom/server-uuid-1',
-          headers: { 'X-MCP-Client': 'Roomote' },
+          headers: { 'X-MCP-Client': PRODUCT_NAME },
         },
         ...httpBrokerServers('https://api.example.com'),
       };
@@ -1366,7 +1370,7 @@ describe('custom MCP server delivery', () => {
 
     expect(result.servers['internal-tools']).toEqual({
       url: 'https://app.example.com/api/mcp/custom/server-uuid-1',
-      headers: { 'X-MCP-Client': 'Roomote' },
+      headers: { 'X-MCP-Client': PRODUCT_NAME },
     });
     // The upstream URL and static headers never appear in the response.
     expect(JSON.stringify(result)).not.toContain('mcp.internal.example');

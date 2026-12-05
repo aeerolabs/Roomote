@@ -8,6 +8,7 @@ import {
   resolveRunCommitAuthor,
 } from '@roomote/cloud-agents/server';
 import {
+  getGitHubUserAccessToken,
   getOctokit,
   resolveConfiguredGitHubAppSlugIfConfigured,
 } from '@roomote/github';
@@ -77,6 +78,7 @@ import {
   buildAdoBasicAuthHeader,
   buildApiUrl,
   buildGitLabTokenHeader,
+  getGitHubWriteDenialForTaskRun,
   getPayloadRecord,
   isDraftTitle,
   isGitLabDraft,
@@ -87,6 +89,10 @@ import {
   type FetchImpl,
   type RepositoryRow,
 } from './source-control-pull-request-shared';
+import {
+  resolveTaskGitHubCoAuthorTrailers,
+  withCoAuthorTrailers,
+} from './github-co-authors';
 import { notifyFastAgentParentOnPullRequestOpened } from '../task-runs/notify-fast-agent-parent-on-pull-request-opened';
 
 const ADO_API_VERSION = '7.1';
@@ -346,6 +352,13 @@ export async function createOrUpdateSourceControlPullRequestForTaskRun({
     host: payloadHost,
   });
 
+  if (provider === 'github') {
+    const denial = await getGitHubWriteDenialForTaskRun(taskRun, repository);
+    if (denial) {
+      throw new SourceControlMutationError(403, denial);
+    }
+  }
+
   const prAction = await resolveEffectivePrAction(taskRun);
   const createDraft = prAction !== 'create';
 
@@ -500,12 +513,23 @@ export async function createOrUpdateSourceControlPullRequestForTaskRun({
     githubAppSlug: configuredGitHubAppSlug,
     roomoteMentionEnabled,
   });
+  const bodyWithAttribution = attributionLine
+    ? prependCanonicalPrAttribution(input.body, attributionLine)
+    : input.body;
+  // Trailers in the commits credit everyone on merge and rebase, and on a
+  // squash built from commit messages. These cover a squash whose message is
+  // the pull request description.
+  const coAuthorTrailers =
+    provider === 'github'
+      ? await resolveTaskGitHubCoAuthorTrailers(taskRun)
+      : [];
   const inputWithNormalizedAttribution: SourceControlPullRequestMutationInput =
     {
       ...input,
-      body: attributionLine
-        ? prependCanonicalPrAttribution(input.body, attributionLine)
-        : input.body,
+      body:
+        coAuthorTrailers.length > 0
+          ? withCoAuthorTrailers(bodyWithAttribution, coAuthorTrailers)
+          : bodyWithAttribution,
     };
 
   // PR attribution is provenance. Assignment continues to follow the live
@@ -534,6 +558,7 @@ export async function createOrUpdateSourceControlPullRequestForTaskRun({
           repository,
           provider,
           createDraft,
+          authorUserId: taskRun.actingUserId,
           staleLaunchAssignee: liveGitHubAssigneePlan?.staleLaunchAssignee,
         });
       case 'gitlab':
@@ -713,11 +738,14 @@ async function createOrUpdateGitHubPullRequest({
   provider,
   createDraft,
   staleLaunchAssignee,
+  authorUserId,
 }: {
   input: SourceControlPullRequestMutationInput;
   repository: RepositoryRow;
   provider: 'github';
   createDraft: boolean;
+  /** Whose linked GitHub token opens a new pull request, so they author it. */
+  authorUserId?: string | null;
   staleLaunchAssignee?: string;
 }): Promise<SourceControlPullRequestMutationResult> {
   if (!repository.installationId) {
@@ -776,7 +804,7 @@ async function createOrUpdateGitHubPullRequest({
   } else {
     action = 'created';
     targetBranch = requireTargetBranchForCreate(input);
-    const { data } = await octokit.rest.pulls.create({
+    const createParams = {
       owner,
       repo,
       title: input.title,
@@ -784,7 +812,17 @@ async function createOrUpdateGitHubPullRequest({
       head: input.sourceBranch,
       base: targetBranch,
       draft: createDraft,
-    });
+    };
+    // Opened with the asker's own linked GitHub token when there is one, so
+    // GitHub shows them as the author; the App opens it otherwise.
+    const authorToken = authorUserId
+      ? await getGitHubUserAccessToken(authorUserId).catch(() => null)
+      : null;
+    const { data } = authorToken
+      ? await getOctokit(authorToken, { retryRateLimits: true })
+          .rest.pulls.create(createParams)
+          .catch(() => octokit.rest.pulls.create(createParams))
+      : await octokit.rest.pulls.create(createParams);
     pullRequest = data;
   }
 
@@ -855,7 +893,7 @@ function prependCanonicalPrAttribution(body: string, line: string): string {
     firstLineEnd === -1 ? remainingBody.length : firstLineEnd,
   );
   if (
-    /^> (?:Opened on behalf of .+\.|Created by Roomote\.) (?:Follow up by mentioning @|\[View the task\]\().+$/u.test(
+    /^> (?:Opened on behalf of .+\.|Created by (?:Kojo|Roomote)\.) (?:Follow up by mentioning @|\[View the task\]\().+$/u.test(
       firstLine.trimStart(),
     )
   ) {

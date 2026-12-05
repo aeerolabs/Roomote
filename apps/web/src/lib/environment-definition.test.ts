@@ -64,7 +64,7 @@ describe('environment definition helpers', () => {
   it('omits repository context from a blank-slate create prompt', () => {
     const prompt = buildCreateEnvironmentDefinitionPrompt([]);
 
-    expect(prompt).toContain('Set up a Roomote environment');
+    expect(prompt).toContain('Set up a Kojo environment');
     expect(prompt).not.toContain('repository-free');
     expect(prompt).not.toContain('for this repository set:');
     expect(buildEnvironmentDefinitionWorkspacePayload([])).toEqual({
@@ -178,7 +178,7 @@ describe('environment definition helpers', () => {
     });
 
     expect(prompt).toContain(
-      'Update the existing Roomote environment definition instead of creating a new one.',
+      'Update the existing Kojo environment definition instead of creating a new one.',
     );
     expect(prompt).toContain('- ID: env-123');
     expect(prompt).toContain(

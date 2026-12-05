@@ -182,7 +182,7 @@ export const SideNav = () => {
           <Link href="/" className="min-w-0 flex-1">
             <RoomoteWordmark
               className="h-7 transition-all duration-300 hover:opacity-80"
-              aria-label="Roomote"
+              aria-label="Kojo"
             />
           </Link>
 

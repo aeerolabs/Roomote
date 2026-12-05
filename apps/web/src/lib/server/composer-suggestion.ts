@@ -3,7 +3,7 @@ import {
   generateTrackedNonTaskObject,
   NON_TASK_INFERENCE_SURFACES,
 } from '@roomote/cloud-agents/server/non-task-provider-usage';
-import { ACP_ENVELOPE_EVENT_TYPES } from '@roomote/types';
+import { ACP_ENVELOPE_EVENT_TYPES, PRODUCT_NAME } from '@roomote/types';
 import { z } from 'zod';
 
 import { COMPOSER_SUGGESTION_HISTORY_LIMIT } from './composer-suggestion-history';
@@ -27,7 +27,7 @@ const composerSuggestionSchema = z.object({
   suggestion: z.string().trim().min(1).max(300),
 });
 
-const SUGGESTION_PROMPT = `You suggest the next message a user might send to Roomote, an AI coding agent, in an ongoing task conversation.
+const SUGGESTION_PROMPT = `You suggest the next message a user might send to ${PRODUCT_NAME}, an AI coding agent, in an ongoing task conversation.
 
 Propose ONE short follow-up message the user is most likely to want to send next.
 
@@ -79,7 +79,7 @@ function buildConversationText(messages: SuggestableMessage[]): string {
       continue;
     }
 
-    const speaker = message.role === 'user' ? 'User' : 'Roomote';
+    const speaker = message.role === 'user' ? 'User' : PRODUCT_NAME;
     const line = `${speaker}: ${lineText}\n\n`;
 
     if (totalChars + line.length > MAX_CONVERSATION_CHARS) {

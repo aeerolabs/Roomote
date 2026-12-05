@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { PRODUCT_NAME } from '@roomote/types';
 
 const {
   fetchThreadMessagesMock,
@@ -781,7 +782,9 @@ describe('shouldRouteUnmentionedSlackThreadReplyToAgent', () => {
     );
     // The bot mention reaches the model as a role label, not a Slack user id.
     const { state } = evaluateTypeSafeJudgmentsMock.mock.calls[0]![0];
-    expect(state.thread.messages[0].text).toBe('@Roomote please fix the bug');
+    expect(state.thread.messages[0].text).toBe(
+      `@${PRODUCT_NAME} please fix the bug`,
+    );
     expect(JSON.stringify(state)).not.toContain('UBOT');
     expect(markSlackThreadExplicitMentionRequiredMock).not.toHaveBeenCalled();
   });

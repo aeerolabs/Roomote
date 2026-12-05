@@ -6,6 +6,7 @@ import type {
   TeamsGraphMessage,
   TeamsGraphMessageMention,
 } from '@roomote/communication/teams-graph-client';
+import { PRODUCT_NAME } from '@roomote/types';
 
 const {
   findLatestTeamsThreadTaskRunMock,
@@ -320,7 +321,7 @@ describe('shouldRouteUnmentionedTeamsThreadReplyToAgent', () => {
     expect(
       state.thread.messages.map((message: { text: string }) => message.text),
     ).toEqual([
-      '@Roomote please fix the bug',
+      `@${PRODUCT_NAME} please fix the bug`,
       'bot reply',
       'interesting thread, @reply author',
     ]);

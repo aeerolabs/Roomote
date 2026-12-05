@@ -26,7 +26,7 @@ describe('PullRequestSummaryCards', () => {
       />,
     );
 
-    expect(screen.getByText('Roomote PRs')).toBeInTheDocument();
+    expect(screen.getByText('Kojo PRs')).toBeInTheDocument();
     expect(screen.getByText('3 of 12')).toBeInTheDocument();
     expect(screen.getByText('25% of total PRs')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
@@ -80,6 +80,6 @@ describe('PullRequestSummaryCards', () => {
     expect(
       screen.getByText('Please refresh the page and try again.'),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Roomote PRs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kojo PRs')).not.toBeInTheDocument();
   });
 });
