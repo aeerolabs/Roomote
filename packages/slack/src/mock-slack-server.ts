@@ -110,6 +110,8 @@ export type MockSlackState = {
   }>;
   /** Code channels opened through agents.conversations.create. */
   codeChannels?: MockSlackCodeChannel[];
+  /** Canvases made through canvases.create and changed by canvases.edit. */
+  canvases?: Array<{ id: string; title?: string; markdown: string }>;
   /**
    * Bearer tokens accepted by app-config endpoints (`apps.manifest.create`).
    * Slack app configuration tokens live in a different token space than bot
@@ -1175,6 +1177,80 @@ export class MockSlackServer {
         return;
       }
 
+      case 'POST canvases.create': {
+        const canvases = (this.state.canvases ??= []);
+        const id = `FCANVAS${String(canvases.length + 1).padStart(4, '0')}`;
+        const content = jsonBody.document_content as
+          | { markdown?: unknown }
+          | undefined;
+        canvases.push({
+          id,
+          ...(typeof jsonBody.title === 'string'
+            ? { title: jsonBody.title }
+            : {}),
+          markdown: typeof content?.markdown === 'string' ? content.markdown : '',
+        });
+        json(response, 200, { ok: true, canvas_id: id });
+        return;
+      }
+
+      case 'POST canvases.edit': {
+        const canvas = (this.state.canvases ?? []).find(
+          (entry) => entry.id === String(jsonBody.canvas_id ?? ''),
+        );
+        if (!canvas) {
+          json(response, 200, { ok: false, error: 'canvas_not_found' });
+          return;
+        }
+        const changes = Array.isArray(jsonBody.changes)
+          ? (jsonBody.changes as Array<Record<string, unknown>>)
+          : [];
+        const change = changes[0];
+        const content = change?.document_content as
+          | { markdown?: unknown }
+          | undefined;
+        if (
+          changes.length !== 1 ||
+          change?.operation !== 'replace' ||
+          change.section_id !== undefined ||
+          typeof content?.markdown !== 'string'
+        ) {
+          json(response, 200, { ok: false, error: 'invalid_arguments' });
+          return;
+        }
+        canvas.markdown = content.markdown;
+        json(response, 200, { ok: true });
+        return;
+      }
+
+      case 'POST agents.conversations.listViews': {
+        const codeChannel = (this.state.codeChannels ?? []).find(
+          (entry) => entry.id === String(jsonBody.channel_id ?? ''),
+        );
+        if (!codeChannel) {
+          json(response, 200, { ok: false, error: 'not_agent_channel' });
+          return;
+        }
+        // Like Slack: canvas views carry no view_key, and their file_id is
+        // the canvas itself.
+        const sessionViews = (codeChannel.views ?? []).map((view) => {
+          const type = String(view.type ?? 'html');
+          const keyed = type !== 'canvas' && type !== 'diff';
+          return {
+            view_id: view.view_id,
+            type,
+            content_version: 1,
+            ...(keyed && typeof view.view_key === 'string'
+              ? { view_key: view.view_key }
+              : {}),
+            ...(typeof view.name === 'string' ? { name: view.name } : {}),
+            ...(type === 'canvas' ? { file_id: view.canvas_id } : {}),
+          };
+        });
+        json(response, 200, { ok: true, session_views: sessionViews });
+        return;
+      }
+
       case 'POST agents.conversations.setProperties':
       case 'POST agents.conversations.setView':
       case 'POST agents.conversations.setCommands':
@@ -1199,11 +1275,38 @@ export class MockSlackServer {
         } else if (path === 'agents.conversations.setView') {
           const views = (codeChannel.views ??= []);
           const type = String(jsonBody.type ?? 'html');
-          const key = type === 'diff' ? 'diff' : String(jsonBody.view_key);
+          // Slack ignores view_key for canvases; the canvas is the identity.
+          const key =
+            type === 'diff'
+              ? 'diff'
+              : type === 'canvas'
+                ? `canvas:${String(jsonBody.canvas_id)}`
+                : String(jsonBody.view_key);
+          if (
+            type === 'canvas' &&
+            !(this.state.canvases ?? []).some(
+              (canvas) => canvas.id === jsonBody.canvas_id,
+            )
+          ) {
+            json(response, 200, { ok: false, error: 'canvas_not_found' });
+            return;
+          }
           const index = views.findIndex((view) => view.key === key);
-          const view = { key, ...jsonBody };
+          const viewId =
+            index >= 0
+              ? views[index]?.view_id
+              : `VVIEW${String(views.length + 1).padStart(4, '0')}`;
+          const view = { key, view_id: viewId, ...jsonBody };
           if (index >= 0) views[index] = view;
           else views.push(view);
+          json(response, 200, {
+            ok: true,
+            channel_id: codeChannel.id,
+            view_id: viewId,
+            type,
+            ...(type === 'canvas' ? { canvas_id: jsonBody.canvas_id } : {}),
+          });
+          return;
         } else if (path === 'agents.conversations.setCommands') {
           codeChannel.commands = Array.isArray(jsonBody.commands)
             ? jsonBody.commands

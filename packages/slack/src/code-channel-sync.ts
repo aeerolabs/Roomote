@@ -304,6 +304,58 @@ export async function showSlackCodeChannelHtmlForTask(params: {
     : { codeChannel: true, shown: false, error: result.error };
 }
 
+/** Slack caps canvas markdown at 1 MiB (1,048,576 characters). */
+export const SLACK_CANVAS_MARKDOWN_MAX_CHARS = 1_048_576;
+
+/**
+ * Shows markdown as a Slack canvas in its own tab of the task's code channel.
+ * The team can read and comment; only Kojo edits it. The same title updates
+ * the same canvas.
+ */
+export async function showSlackCodeChannelCanvasForTask(params: {
+  taskId: string;
+  title: string;
+  markdown: string;
+}): Promise<
+  | { codeChannel: false }
+  | { codeChannel: true; shown: true; viewId: string | null; updated: boolean }
+  | { codeChannel: true; shown: false; error: string }
+> {
+  const row = await findActiveSlackCodeChannelForTask(params.taskId);
+  if (!row) return { codeChannel: false };
+
+  const title = params.title.trim();
+  if (!title) {
+    return { codeChannel: true, shown: false, error: 'The title is empty.' };
+  }
+  if (!params.markdown.trim()) {
+    return { codeChannel: true, shown: false, error: 'The markdown is empty.' };
+  }
+  if (params.markdown.length > SLACK_CANVAS_MARKDOWN_MAX_CHARS) {
+    return {
+      codeChannel: true,
+      shown: false,
+      error: 'The markdown is over Slack’s 1 MB limit for a canvas.',
+    };
+  }
+
+  const result = await new SlackNotifier(
+    row.botAccessToken,
+  ).setCodeChannelCanvasTab({
+    channelId: row.channel.channelId,
+    title,
+    markdown: params.markdown,
+  });
+  return result.ok
+    ? {
+        codeChannel: true,
+        shown: true,
+        viewId: result.viewId,
+        updated: result.updated,
+      }
+    : { codeChannel: true, shown: false, error: result.error };
+}
+
 export async function syncSlackCodeChannelForTask(params: {
   taskId: string;
   status?: CodeChannelTurnStatus;

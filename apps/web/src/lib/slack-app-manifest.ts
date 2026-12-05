@@ -6,6 +6,7 @@ import {
 export const SLACK_MANIFEST_BOT_SCOPES = [
   'app_mentions:read',
   'assistant:write',
+  'canvases:write',
   'channels:read',
   'channels:history',
   'channels:manage',
