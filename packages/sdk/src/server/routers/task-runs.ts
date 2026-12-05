@@ -83,6 +83,7 @@ import { publishFastAgentRequestUserInput } from '../lib/task-runs/publish-fast-
 import { reportToParentSession } from '../lib/task-runs/report-to-parent-session';
 import {
   publishSlackCodeChannelDiffForRun,
+  showSlackCodeChannelCanvasForRun,
   showSlackCodeChannelHtmlForRun,
   renderSlackLiveTaskCardForRun,
 } from '../lib/task-runs/slack-live-task-stream';
@@ -698,6 +699,30 @@ export const taskRunsRouter = router({
         viewKey: input.viewKey,
         ...(input.name ? { name: input.name } : {}),
         html: input.html,
+      }),
+    ),
+  // Run-token only, like the HTML tab: everyone in the code channel sees it.
+  showSlackCodeChannelCanvas: runScoped(
+    z.object({
+      runId: z.number(),
+      title: z.string().min(1).max(80),
+      markdown: z.string().min(1).max(1_048_576),
+    }),
+    'runId',
+  )
+    .use(({ ctx, next }) => {
+      if (!isRunToken(ctx.auth)) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'This endpoint is only available to run tokens',
+        });
+      }
+      return next();
+    })
+    .mutation(({ input }) =>
+      showSlackCodeChannelCanvasForRun(input.runId, {
+        title: input.title,
+        markdown: input.markdown,
       }),
     ),
   getResolvedGitAuthor: runScoped(

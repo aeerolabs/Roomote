@@ -9,6 +9,7 @@ import {
 } from '@roomote/db/server';
 
 import {
+  showSlackCodeChannelCanvasForTask,
   showSlackCodeChannelHtmlForTask,
   syncSlackCodeChannelForTask,
 } from '../code-channel-sync';
@@ -214,7 +215,50 @@ describe('Slack code channels over HTTP (mock Slack + database)', () => {
       }),
     );
 
-    // A later task started inside the channel follows it too.
+    // A canvas becomes its own tab the team can comment on but not edit.
+    await expect(
+      showSlackCodeChannelCanvasForTask({
+        taskId: task.id,
+        title: 'Retry plan',
+        markdown: '# Retry plan\n\n- [ ] Back off on 429',
+      }),
+    ).resolves.toMatchObject({ codeChannel: true, shown: true, updated: false });
+    state = await readState();
+    expect(state.canvases).toEqual([
+      {
+        id: 'FCANVAS0001',
+        title: 'Retry plan',
+        markdown: '# Retry plan\n\n- [ ] Back off on 429',
+      },
+    ]);
+    expect(state.codeChannels?.[0]?.views).toContainEqual(
+      expect.objectContaining({
+        type: 'canvas',
+        canvas_id: 'FCANVAS0001',
+        access_level: 'comment',
+        name: 'Retry plan',
+      }),
+    );
+    const viewCount = state.codeChannels?.[0]?.views?.length;
+
+    // The same title edits that canvas instead of adding another tab.
+    await expect(
+      showSlackCodeChannelCanvasForTask({
+        taskId: task.id,
+        title: 'Retry plan',
+        markdown: '# Retry plan\n\n- [x] Back off on 429',
+      }),
+    ).resolves.toMatchObject({ codeChannel: true, shown: true, updated: true });
+    state = await readState();
+    expect(state.canvases).toEqual([
+      expect.objectContaining({
+        id: 'FCANVAS0001',
+        markdown: '# Retry plan\n\n- [x] Back off on 429',
+      }),
+    ]);
+    expect(state.codeChannels?.[0]?.views).toHaveLength(viewCount!);
+
+        // A later task started inside the channel follows it too.
     const followUpTask = await taskFactory.create({
       title: 'Also cover the retry path',
     });

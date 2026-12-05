@@ -681,6 +681,83 @@ export class SlackNotifier {
     return { ok: true, viewId: typeof viewId === 'string' ? viewId : null };
   }
 
+  /**
+   * A markdown canvas shown as its own channel tab. The channel can read and
+   * comment (access_level comment) but only the bot edits the text.
+   *
+   * setView keys a canvas view by its canvas_id and ignores view_key, so the
+   * tab is found again through listViews: a canvas view whose name is this
+   * title. The same title in the same channel edits that canvas in place.
+   */
+  public async setCodeChannelCanvasTab(params: {
+    channelId: string;
+    title: string;
+    markdown: string;
+  }): Promise<
+    | { ok: true; viewId: string | null; updated: boolean }
+    | { ok: false; error: string }
+  > {
+    const title = params.title.slice(0, 80);
+    const documentContent = { type: 'markdown', markdown: params.markdown };
+
+    const listed = await this.callCodeChannelApi(
+      'agents.conversations.listViews',
+      { channel_id: params.channelId },
+    );
+    // Without the list a second canvas with the same title would pile up.
+    if (!listed.ok) return listed;
+    const sessionViews = Array.isArray(listed.response.session_views)
+      ? (listed.response.session_views as Array<Record<string, unknown>>)
+      : [];
+    const existing = sessionViews.find(
+      (view) =>
+        view.type === 'canvas' &&
+        view.name === title &&
+        typeof view.file_id === 'string',
+    );
+
+    if (existing) {
+      const edited = await this.callCodeChannelApi('canvases.edit', {
+        canvas_id: existing.file_id,
+        changes: [{ operation: 'replace', document_content: documentContent }],
+      });
+      if (!edited.ok) return edited;
+      return {
+        ok: true,
+        viewId: typeof existing.view_id === 'string' ? existing.view_id : null,
+        updated: true,
+      };
+    }
+
+    const created = await this.callCodeChannelApi('canvases.create', {
+      title,
+      document_content: documentContent,
+    });
+    if (!created.ok) return created;
+    const canvasId = created.response.canvas_id;
+    if (typeof canvasId !== 'string') {
+      return { ok: false, error: 'missing_canvas_id' };
+    }
+
+    const shown = await this.callCodeChannelApi(
+      'agents.conversations.setView',
+      {
+        channel_id: params.channelId,
+        type: 'canvas',
+        canvas_id: canvasId,
+        access_level: 'comment',
+        name: title,
+      },
+    );
+    if (!shown.ok) return shown;
+    const viewId = shown.response.view_id;
+    return {
+      ok: true,
+      viewId: typeof viewId === 'string' ? viewId : null,
+      updated: false,
+    };
+  }
+
   /** agents.conversations.setCommands. Replaces this agent's command set. */
   public async setCodeChannelCommands(params: {
     channelId: string;

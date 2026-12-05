@@ -1,5 +1,6 @@
 import {
   renderSlackLiveTaskCard,
+  showSlackCodeChannelCanvasForTask,
   showSlackCodeChannelHtmlForTask,
   syncSlackCodeChannelForTask,
   type SlackLiveTaskCardRenderResult,
@@ -103,4 +104,21 @@ export async function showSlackCodeChannelHtmlForRun(
   if (!run) return { codeChannel: false };
 
   return showSlackCodeChannelHtmlForTask({ taskId: run.taskId, ...input });
+}
+
+/**
+ * Markdown from the task's sandbox, shown as a Slack canvas in its own tab of
+ * the task's code channel. Credentials stay in the control plane.
+ */
+export async function showSlackCodeChannelCanvasForRun(
+  runId: number,
+  input: { title: string; markdown: string },
+): ReturnType<typeof showSlackCodeChannelCanvasForTask> {
+  const run = await db.query.taskRuns.findFirst({
+    where: eq(taskRuns.id, runId),
+    columns: { taskId: true },
+  });
+  if (!run) return { codeChannel: false };
+
+  return showSlackCodeChannelCanvasForTask({ taskId: run.taskId, ...input });
 }
