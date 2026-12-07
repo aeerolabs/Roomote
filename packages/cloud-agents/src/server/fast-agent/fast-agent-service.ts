@@ -106,6 +106,7 @@ import {
   resolveSessionIntegrationToolAutoOwner,
   fastAgentConversations,
 } from '@roomote/db/server';
+import { resolveSlackCodeChannelTaskId } from './slack-code-channel-task';
 import { captureInstanceEvent } from '@roomote/telemetry/server';
 import {
   buildFastSessionUrl,
@@ -4128,6 +4129,13 @@ export async function answerFastAgentQuestion({
       sessionId: toolApprovalSessionId,
       ownerUserId: toolApprovalOwnerUserId,
     });
+    // In a Slack code channel, follow-ups go to the channel's one task.
+    const slackCodeChannelTaskId =
+      conversation.surface === 'slack'
+        ? await resolveSlackCodeChannelTaskId(
+            conversation.replyTarget.channelId,
+          ).catch(() => null)
+        : null;
     const system = buildFastAgentSystemPrompt({
       availableEnvironments,
       activeRepositories,
@@ -4137,6 +4145,7 @@ export async function answerFastAgentQuestion({
       availableIntegrations,
       nativeIntegrationCatalog,
       activeTasks: resolvedActiveTasks,
+      slackCodeChannelTaskId,
       sessionGoal,
       surface: conversation.surface,
       turnSource,
