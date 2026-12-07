@@ -95,6 +95,67 @@ export async function findSlackCodeChannelForTask(
   return row ?? null;
 }
 
+/**
+ * When Roomote opens a code channel from a message, Slack relays that message
+ * into the new channel as "<permalink|Context> from <#origin>: ..." authored
+ * by the original sender. It still carries the bot mention, so without this
+ * check it reads as a second request and starts a second conversation and
+ * task. Parses the relay's origin, or returns null for any other message.
+ */
+const ORIGIN_RELAY_PATTERN =
+  /^<https:\/\/[^\s|>]+\/archives\/([A-Z0-9]+)\/p(\d+)(\d{6})(?:\?[^|>]*)?\|[^>]+>\s+from\s+<#\1[|>]/;
+
+export function parseSlackCodeChannelOriginRelay(
+  text: string | undefined,
+): { originChannelId: string; originMessageTs: string } | null {
+  const match = ORIGIN_RELAY_PATTERN.exec(text?.trim() ?? '');
+  if (!match) return null;
+  const [, originChannelId, seconds, micros] = match;
+  if (!originChannelId || !seconds || !micros) return null;
+  return { originChannelId, originMessageTs: `${seconds}.${micros}` };
+}
+
+/**
+ * True when this message is Slack's relay of the message Roomote opened this
+ * code channel from. Slack can deliver the relay before Roomote has stored
+ * the channel, so wait briefly for that row. A code channel someone opened
+ * by hand has no matching row, and its relay goes through as a request.
+ */
+export async function isSlackCodeChannelOriginRelay(
+  event: { channel?: string; text?: string; thread_ts?: string },
+  options: {
+    waitMs?: number;
+    intervalMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
+): Promise<boolean> {
+  if (!event.channel || event.thread_ts) return false;
+  const origin = parseSlackCodeChannelOriginRelay(event.text);
+  if (!origin || origin.originChannelId === event.channel) return false;
+
+  const waitMs = options.waitMs ?? 6_000;
+  const intervalMs = options.intervalMs ?? 500;
+  const sleep =
+    options.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  for (let waited = 0; ; waited += intervalMs) {
+    const [row] = await db
+      .select({ id: slackCodeChannels.id })
+      .from(slackCodeChannels)
+      .where(
+        and(
+          eq(slackCodeChannels.channelId, event.channel),
+          eq(slackCodeChannels.originChannelId, origin.originChannelId),
+          eq(slackCodeChannels.originMessageTs, origin.originMessageTs),
+        ),
+      )
+      .limit(1);
+    if (row) return true;
+    if (waited >= waitMs) return false;
+    await sleep(intervalMs);
+  }
+}
+
 function buildKickoffMarkdown(prompt: string, requesterUserId?: string) {
   const request = prompt.trim().replace(/\s+\n/g, '\n');
   const quoted = (
