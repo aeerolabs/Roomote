@@ -85,14 +85,11 @@ describe('NavbarHeader', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the current Roomote mark in the mobile header', () => {
+  it('renders the current Kojo mark in the mobile header', () => {
     render(<NavbarHeader />);
 
     expect(screen.getByRole('link')).toHaveAttribute('href', '/');
-    expect(screen.getByAltText('Roomote')).toHaveAttribute(
-      'src',
-      '/logos/r.svg',
-    );
+    expect(screen.getByAltText('Kojo')).toHaveAttribute('src', '/logos/r.svg');
   });
 
   it('opens the command palette from the mobile search button', () => {
@@ -106,7 +103,7 @@ describe('NavbarHeader', () => {
   it('opens a new session dialog from beside the mobile logo', () => {
     render(<NavbarHeader />);
 
-    const logo = screen.getByAltText('Roomote');
+    const logo = screen.getByAltText('Kojo');
     const newSessionButton = screen.getByRole('button', {
       name: 'New Session',
     });

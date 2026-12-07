@@ -49,6 +49,7 @@ import { TRPCError } from '@trpc/server';
 import { createSandboxServerRpcClient } from '@roomote/sdk/sandbox-router';
 import {
   getTaskPrReviewOfferStatus,
+  sandboxServerFetch,
   updateTaskPrReviewOfferStatus,
 } from '@roomote/sdk/server';
 import superjson from 'superjson';
@@ -122,7 +123,7 @@ async function assertSandboxRpcEndpointReachable(sandboxServerUrl: string) {
   );
 
   try {
-    const response = await fetch(`${sandboxServerUrl}/trpc`, {
+    const response = await sandboxServerFetch(`${sandboxServerUrl}/trpc`, {
       signal: controller.signal,
     });
     const contentType = response.headers.get('content-type') ?? '';
@@ -419,7 +420,7 @@ export async function sendSandboxPromptCommand(
           transformer: superjson,
           headers: () => ({ Authorization: `Bearer ${authToken}` }),
           fetch: (url, init) =>
-            fetch(url, { ...init, signal: controller.signal }),
+            sandboxServerFetch(url, { ...init, signal: controller.signal }),
         }),
       ],
     });
@@ -568,7 +569,7 @@ export async function answerSandboxUserInputRequestCommand(
           transformer: superjson,
           headers: () => ({ Authorization: `Bearer ${authToken}` }),
           fetch: (url, init) =>
-            fetch(url, { ...init, signal: controller.signal }),
+            sandboxServerFetch(url, { ...init, signal: controller.signal }),
         }),
       ],
     });
@@ -796,7 +797,10 @@ export async function updateTaskModelSelectionCommand(
               transformer: superjson,
               headers: () => ({ Authorization: `Bearer ${authToken}` }),
               fetch: (url, init) =>
-                fetch(url, { ...init, signal: controller.signal }),
+                sandboxServerFetch(url, {
+                  ...init,
+                  signal: controller.signal,
+                }),
             }),
           ],
         });

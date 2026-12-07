@@ -1,4 +1,5 @@
 import {
+  PRODUCT_NAME,
   TaskPayloadKind,
   buildSlackThreadPermalink,
   type SlackAppMentionTask,
@@ -42,7 +43,7 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote Can you explain the search_file tool?',
+        text: `@${PRODUCT_NAME} Can you explain the search_file tool?`,
         ts: '123.456',
       },
     };
@@ -57,7 +58,7 @@ describe('slackAppMention', () => {
     );
     expect(result.prompt).toContain('&lt;slack_message ts="123.456"&gt;');
     expect(result.prompt).toContain('Can you explain the search_file tool?');
-    expect(result.prompt).not.toContain('@Roomote');
+    expect(result.prompt).not.toContain(`@${PRODUCT_NAME}`);
     expect(result.harnessInstructions).toContain('<workflow>');
     expect(result.harnessInstructions).toContain(
       '<slack_message_instructions>',
@@ -291,7 +292,7 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote What would influence slack message frequency?',
+        text: `@${PRODUCT_NAME} What would influence slack message frequency?`,
         ts: '123.456',
       },
     };
@@ -372,7 +373,7 @@ describe('slackAppMention', () => {
         teamId: 'T123',
         channel: 'C456',
         user: 'U123',
-        text: '@Roomote ship the fix',
+        text: `@${PRODUCT_NAME} ship the fix`,
         ts: '1776819983.463289',
         thread_ts: '1776819983.463289',
       },
@@ -397,7 +398,7 @@ describe('slackAppMention', () => {
         teamId: 'T123',
         channel: 'C456',
         user: 'U123',
-        text: '@Roomote ship the fix',
+        text: `@${PRODUCT_NAME} ship the fix`,
         ts: '1776819983.463289',
         thread_ts: '1776819983.463289',
         slackConversationUrl: exactSlackPermalink,
@@ -423,7 +424,7 @@ describe('slackAppMention', () => {
         teamId: 'T123',
         channel: 'C456',
         user: 'U123',
-        text: '@Roomote ship the fix',
+        text: `@${PRODUCT_NAME} ship the fix`,
         ts: '1776819983.463289',
       },
     };
@@ -446,7 +447,7 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote which messages do you see from this thread?',
+        text: `@${PRODUCT_NAME} which messages do you see from this thread?`,
         ts: '123.456',
         threadMessages: [
           {
@@ -467,7 +468,7 @@ describe('slackAppMention', () => {
           {
             user: 'U123',
             username: 'Bob Example',
-            text: '@Roomote which messages do you see from this thread?',
+            text: `@${PRODUCT_NAME} which messages do you see from this thread?`,
             ts: '123.456',
             type: 'message',
           },
@@ -482,7 +483,7 @@ describe('slackAppMention', () => {
       taskRunUrl: 'https://example.com/tasks/1',
     });
     const botReplyOccurrences = (
-      result.prompt.match(/Roomote: bot reply/g) ?? []
+      result.prompt.match(new RegExp(`${PRODUCT_NAME}: bot reply`, 'g')) ?? []
     ).length;
 
     expect(result.prompt).toContain('&lt;thread_context&gt;');
@@ -494,7 +495,7 @@ describe('slackAppMention', () => {
     );
     expect(botReplyOccurrences).toBe(1);
     expect(result.prompt).toContain(
-      '&lt;replying_to ts="123.200"&gt;\nRoomote: bot reply\n&lt;/replying_to&gt;',
+      `&lt;replying_to ts="123.200"&gt;\n${PRODUCT_NAME}: bot reply\n&lt;/replying_to&gt;`,
     );
     expect(result.prompt).toContain(
       '&lt;slack_message ts="123.456"&gt;\nwhich messages do you see from this thread?\n&lt;/slack_message&gt;',
@@ -508,7 +509,7 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote investigate this repo',
+        text: `@${PRODUCT_NAME} investigate this repo`,
         ts: '123.456',
         workspaceReadiness: 'bare_repo',
         readinessMessage:
@@ -573,20 +574,20 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote investigate this',
+        text: `@${PRODUCT_NAME} investigate this`,
         ts: '123.100',
         threadMessages: [
           {
             type: 'message',
             user: 'U123',
-            text: '@Roomote investigate this',
+            text: `@${PRODUCT_NAME} investigate this`,
             ts: '123.100',
           },
           {
             type: 'message',
             user: 'U456',
             username: 'Alice Example',
-            text: '@Roomote use these failure details too',
+            text: `@${PRODUCT_NAME} use these failure details too`,
             ts: '123.200',
           },
         ],
@@ -599,7 +600,7 @@ describe('slackAppMention', () => {
     });
 
     expect(result.prompt).toContain(
-      '&lt;slack_thread_message ts="123.200"&gt;Alice Example: @Roomote use these failure details too&lt;/slack_thread_message&gt;',
+      `&lt;slack_thread_message ts="123.200"&gt;Alice Example: @${PRODUCT_NAME} use these failure details too&lt;/slack_thread_message&gt;`,
     );
     expect(result.prompt).not.toContain(
       '&lt;slack_thread_message ts="123.100"&gt;',
@@ -613,7 +614,7 @@ describe('slackAppMention', () => {
         repo: 'Roomote/example-app',
         channel: 'C123',
         user: 'U123',
-        text: '@Roomote ship the fix',
+        text: `@${PRODUCT_NAME} ship the fix`,
         ts: '123.456',
       },
     };

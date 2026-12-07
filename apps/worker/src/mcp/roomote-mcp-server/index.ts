@@ -101,6 +101,14 @@ import { handleReportPlatformIssue } from './report-platform-issue.js';
 import { handleManageSourceControl } from './source-control.js';
 import { getArtifactConfig, getRoomoteConfig } from './config.js';
 import { handleSaveTaskMemory } from './task-memory.js';
+import {
+  handleShowCanvasInSlackChannelTab,
+  SHOW_CANVAS_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+} from './slack-channel-canvas.js';
+import {
+  handleShowInSlackChannelTab,
+  SHOW_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+} from './slack-channel-tab.js';
 import { handleUpdatePersonalization } from './user-personalization.js';
 import { ABOUT_ME_CONTENT } from './about-me.js';
 import { INTEGRATION_SETUP_CONTENT } from './integration-setup.js';
@@ -1402,6 +1410,84 @@ if (shouldRegisterTaskMemoryTool()) {
       annotations: { readOnlyHint: false },
     },
     async (input) => handleSaveTaskMemory(input),
+  );
+}
+
+if (process.env.ROOMOTE_TASK_RUN_ID) {
+  roomoteMcpServer.registerTool(
+    SHOW_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+    {
+      title: 'Show in Slack Channel Tab',
+      description:
+        'Show an HTML page as its own tab in this task’s Slack code channel, next to the Code and pull request tabs, so the team can open it without leaving Slack. ' +
+        'Use it when someone in a code channel asks to see a report, dashboard, chart or static mockup as a page. For written plans and notes the team will comment on, use show_canvas_in_slack_channel_tab instead. ' +
+        'The page must be one self-contained HTML document of at most 1 MB (inline CSS, SVG and images as data URIs); Slack renders it sandboxed and blocks outside requests, so it is not a live app preview. ' +
+        'Write the file in the workspace and pass its path, or pass html directly. Calling again with the same path or name updates the same tab. ' +
+        'It only works when the task runs in a Slack code channel.',
+      inputSchema: {
+        path: z
+          .string()
+          .optional()
+          .describe(
+            'Path of the .html file to show, relative to the workspace. Pass this or html.',
+          ),
+        html: z
+          .string()
+          .optional()
+          .describe('A full HTML document to show. Pass this or path.'),
+        name: z
+          .string()
+          .max(80)
+          .optional()
+          .describe(
+            'Short tab label, such as "Test summary". Defaults to the file name.',
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (input) => handleShowInSlackChannelTab(input),
+  );
+}
+
+if (process.env.ROOMOTE_TASK_RUN_ID) {
+  roomoteMcpServer.registerTool(
+    SHOW_CANVAS_IN_SLACK_CHANNEL_TAB_TOOL_NAME,
+    {
+      title: 'Show Canvas in Slack Channel Tab',
+      description:
+        'Write markdown into a Slack canvas shown as its own tab in this task’s Slack code channel. ' +
+        'Use it for plans, specs, decision notes and checklists the team will read and comment on. The team can comment; only you can edit the text. ' +
+        'For visuals such as charts, dashboards or mockups, use show_in_slack_channel_tab with an HTML page instead. ' +
+        'Calling again with the same title replaces that canvas’s text, so keep the title stable to update it. ' +
+        'It only works when the task runs in a Slack code channel.',
+      inputSchema: {
+        title: z
+          .string()
+          .min(1)
+          .max(80)
+          .describe(
+            'Canvas title and tab label, such as "Migration plan". The same title updates the same canvas.',
+          ),
+        markdown: z
+          .string()
+          .min(1)
+          .describe(
+            'The full canvas text in Slack canvas markdown: headings, lists, checklists (- [ ]), tables, links and code blocks.',
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async (input) => handleShowCanvasInSlackChannelTab(input),
   );
 }
 

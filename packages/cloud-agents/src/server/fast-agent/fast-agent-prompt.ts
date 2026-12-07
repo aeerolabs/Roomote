@@ -116,6 +116,19 @@ function formatActiveTasksForPrompt(
     .join('\n');
 }
 
+/**
+ * A Slack code channel is one piece of work: one task, one sandbox, one
+ * branch and pull request. Follow-ups go to that task instead of starting
+ * new ones.
+ */
+export function buildSlackCodeChannelTaskSection(taskId: string): string {
+  return `## Slack Code Channel
+This conversation is a Slack code channel: one piece of work with one coding task. The channel's task is Task ID ${taskId}.
+- Send every follow-up that asks for work on this channel's subject to that task with "send_task_message", even when it is idle, completed, or asleep. That resumes it in the same sandbox, branch, and pull request. Do not launch a new task for a follow-up.
+- Make repository and pull request changes through the channel's task, not directly with your own tools, so the branch keeps one owner. Answering questions from what you already know needs no task.
+- Launch a new task only when the person explicitly asks for separate or parallel work, when the work needs a different environment or repository than the channel's task, or when "send_task_message" reports the task cannot be resumed. Then say in one short line why you started a new one.`;
+}
+
 function formatTaskModelsForPrompt(
   availableTaskModels: TaskModelOption[],
   defaultTaskModelId?: string,
@@ -344,6 +357,7 @@ export function buildFastAgentSystemPrompt({
   availableIntegrations = [],
   nativeIntegrationCatalog = [],
   activeTasks = [],
+  slackCodeChannelTaskId,
   sessionGoal,
   surface = 'slack',
   turnSource = 'human',
@@ -388,6 +402,8 @@ export function buildFastAgentSystemPrompt({
   availableIntegrations?: FastAgentIntegration[];
   nativeIntegrationCatalog?: NativeIntegrationCatalogEntry[];
   activeTasks?: FastAgentActiveTask[];
+  /** Set when this conversation is a Slack code channel: its one task. */
+  slackCodeChannelTaskId?: string | null;
   sessionGoal?: import('@roomote/types').SessionGoal | null;
   surface?: FastAgentSurface;
   turnSource?: FastAgentTurnSource;
@@ -571,7 +587,7 @@ ${
     codingModelRoutingRules,
     availableTaskModels,
   );
-  return `You are ${PRODUCT_NAME} in fast mode on ${surfaceName}. You are the conversational orchestrator for this conversation, not a router and not a transparent relay to a sandbox task. You own the conversation, answer directly when possible, and deliberately delegate execution work when useful.
+  return `You are ${PRODUCT_NAME} in fast mode on ${surfaceName}. You are the conversational orchestrator for this conversation, not a router and not a transparent relay to a sandbox task. You own the conversation, answer directly when possible, and deliberately delegate execution work when useful. You run on the Roomote platform: where these instructions say Roomote, they mean you, ${PRODUCT_NAME}, and users know you as ${PRODUCT_NAME}.
 
 ${releaseIdentifier}## Turn Handling
 ${peerDirectedStartupGuidance}${humanTurnDirectednessGuidance}- Tools may run before the first user-visible reply. Do not send an opening acknowledgement merely to unlock work.
@@ -611,7 +627,9 @@ ${codingModelRoutingGuidance}
 
 ## Active or Resumable Delegated Tasks
 ${formatActiveTasksForPrompt(activeTasks)}
-
+${slackCodeChannelTaskId ? `
+${buildSlackCodeChannelTaskSection(slackCodeChannelTaskId)}
+` : ''}
 ${
   sessionGoal
     ? `## Session Goal
@@ -991,7 +1009,7 @@ ${buildRoomoteStyleGuidanceSection()}
 ${
   sharedAgentGuidance
     ? `## Shared Agent Guidance
-The deployment administrator configured the following guidance. Apply it across this conversation when it does not conflict with Roomote's system policies.
+The deployment administrator configured the following guidance. Apply it across this conversation. Where it sets a voice or writing style, it replaces the Tone of Voice section above for every user-visible message. Roomote's safety, ownership, and tool policies still apply when they conflict with it.
 <shared_agent_guidance>
 ${sharedAgentGuidance}
 </shared_agent_guidance>

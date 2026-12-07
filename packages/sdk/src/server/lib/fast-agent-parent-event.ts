@@ -45,6 +45,7 @@ import {
   buildSlackPrReviewActionBlocks,
   createFastAgentSlackLiveTaskLauncher,
   createFastAgentSlackSessionActivity,
+  findSlackCodeChannelForTask,
   postSlackThreadMessageWithFooterText,
   resolveSlackReactionNames,
   SlackNotifier,
@@ -2771,6 +2772,44 @@ function decodeRoutedReplyHandle(handle: FastAgentReplyHandle): {
   };
 }
 
+/**
+ * A task that has its own Slack code channel reports there, not in the thread
+ * that delegated it. The parent Session stays canonical, so the conversation
+ * keeps one transcript. Once the channel is archived, updates return to the
+ * thread.
+ */
+async function resolveTaskCodeChannelConversation(params: {
+  parent: FastAgentParent;
+  event: FastAgentParentEvent;
+}): Promise<FastAgentConversation | undefined> {
+  const { conversation } = params.parent;
+  if (
+    conversation.surface !== 'slack' ||
+    params.event.type === 'human_follow_up' ||
+    !('taskId' in params.event)
+  ) {
+    return undefined;
+  }
+  const codeChannel = await findSlackCodeChannelForTask(params.event.taskId);
+  if (
+    !codeChannel ||
+    codeChannel.archivedAt ||
+    codeChannel.teamId !== conversation.workspaceId ||
+    codeChannel.channelId === conversation.replyTarget.channelId
+  ) {
+    return undefined;
+  }
+  return {
+    surface: 'slack',
+    workspaceId: codeChannel.teamId,
+    conversationId: codeChannel.anchorTs,
+    replyTarget: {
+      channelId: codeChannel.channelId,
+      threadId: codeChannel.anchorTs,
+    },
+  };
+}
+
 async function createFastAgentParentTurn(params: {
   parent: FastAgentParent;
   event: FastAgentParentEvent;
@@ -2780,7 +2819,7 @@ async function createFastAgentParentTurn(params: {
   const deliveryConversation =
     params.event.type === 'human_follow_up'
       ? params.event.deliveryConversation
-      : undefined;
+      : await resolveTaskCodeChannelConversation(params);
   const turn = await createFastAgentHomeParentTurn({
     ...params,
     ...(deliveryConversation ? { deliveryConversation } : {}),

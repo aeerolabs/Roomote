@@ -36,13 +36,13 @@ function contrastRatio(foreground: string, background: string): number {
 }
 
 describe('Slack app manifest builder', () => {
-  it('includes Roomote app display metadata', () => {
+  it('includes Kojo app display metadata', () => {
     const manifest = buildSlackAppManifest({
       publicOrigin: 'https://roomote.example.com',
     });
 
     expect(manifest.display_information).toEqual({
-      name: 'Roomote',
+      name: 'Kojo',
       description: SLACK_MANIFEST_DESCRIPTION,
       background_color: SLACK_MANIFEST_BACKGROUND_COLOR,
     });
@@ -60,7 +60,7 @@ describe('Slack app manifest builder', () => {
     });
 
     expect(manifest.features.bot_user).toEqual({
-      display_name: 'Roomote',
+      display_name: 'Kojo',
       always_online: true,
     });
   });
@@ -127,6 +127,7 @@ describe('Slack app manifest builder', () => {
       expect.arrayContaining([
         'app_mentions:read',
         'assistant:write',
+        'canvases:write',
         'channels:manage',
         'channels:join',
         'chat:write',

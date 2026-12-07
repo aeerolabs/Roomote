@@ -196,12 +196,44 @@ describe('buildFastAgentSystemPrompt', () => {
 
     expect(prompt).toContain('## Shared Agent Guidance');
     expect(prompt).toContain('Prefer concise implementation summaries.');
+    // A voice set by the administrator wins over the built-in tone; safety,
+    // ownership and tool policies still win over the guidance.
     expect(prompt).toContain(
-      "when it does not conflict with Roomote's system policies",
+      'it replaces the Tone of Voice section above for every user-visible message',
+    );
+    expect(prompt).toContain(
+      "Roomote's safety, ownership, and tool policies still apply when they conflict with it.",
+    );
+    expect(prompt.indexOf('## Tone of Voice')).toBeLessThan(
+      prompt.indexOf('## Shared Agent Guidance'),
     );
     expect(prompt.indexOf('## Orchestration Policy')).toBeLessThan(
       prompt.indexOf('## Shared Agent Guidance'),
     );
+  });
+
+  it("makes a Slack code channel's task the default follow-up target", () => {
+    const prompt = buildFastAgentSystemPrompt({
+      availableEnvironments: [],
+      activeTasks: [{ taskId: '2zbvxxgoslcoc', title: 'Notion card' }],
+      slackCodeChannelTaskId: '2zbvxxgoslcoc',
+    });
+
+    expect(prompt).toContain('## Slack Code Channel');
+    expect(prompt).toContain("The channel's task is Task ID 2zbvxxgoslcoc.");
+    expect(prompt).toContain('Do not launch a new task for a follow-up.');
+    expect(prompt.indexOf('## Active or Resumable Delegated Tasks')).toBeLessThan(
+      prompt.indexOf('## Slack Code Channel'),
+    );
+  });
+
+  it('adds no code channel section outside a code channel', () => {
+    const prompt = buildFastAgentSystemPrompt({
+      availableEnvironments: [],
+      slackCodeChannelTaskId: null,
+    });
+
+    expect(prompt).not.toContain('## Slack Code Channel');
   });
 
   it.each([undefined, null, '   '])(

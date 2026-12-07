@@ -19,9 +19,7 @@ describe('Onboarding StepWelcome', () => {
     render(<StepWelcome isOnboarding onContinue={() => {}} />);
 
     expect(
-      screen.getByText(
-        /You don't even need to be an engineer\. Roomote runs in/i,
-      ),
+      screen.getByText(/You don't even need to be an engineer\. Kojo runs in/i),
     ).toBeInTheDocument();
   });
 

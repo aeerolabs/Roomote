@@ -16,6 +16,7 @@ import {
   type TrackedPullRequestMergeabilityCandidate,
 } from '@roomote/db/server';
 import { getInstallationOctokit } from '@roomote/github';
+import { syncSlackCodeChannelsForTasks } from '@roomote/slack';
 import {
   buildPrReviewNotificationPostInput,
   buildPullRequestConflictMessage,
@@ -520,6 +521,9 @@ async function runPullRequestMergeabilityCheck(
             id: link.id,
             status: conflicting ? 'conflicting' : 'clean',
           });
+          if (conflicting !== (link.mergeabilityStatus === 'conflicting')) {
+            void syncSlackCodeChannelsForTasks([link.taskId]);
+          }
           if (observation.shouldNotify && observation.conflictDetectedAt) {
             await notifyConflictTransition(
               link,

@@ -1,0 +1,30 @@
+# Kojo on EC2 behind a Cloudflare Tunnel: Caddy serves its own internal
+# certificates and listens on loopback only; cloudflared is the only way in.
+x-kojo-microsoft: &kojo-microsoft
+  R_MICROSOFT_CLIENT_ID: ${R_MICROSOFT_CLIENT_ID}
+  R_MICROSOFT_CLIENT_SECRET: ${R_MICROSOFT_CLIENT_SECRET}
+  R_MICROSOFT_TENANT_ID: ${R_MICROSOFT_TENANT_ID}
+  # Control-plane calls to a sandbox server stay on the private network: the
+  # public *.aeero.dev hosts sit behind Cloudflare Access.
+  ROOMOTE_SANDBOX_INTERNAL_PROXY_URL: http://preview-proxy:8081
+
+services:
+  caddy:
+    environment:
+      ROOMOTE_CADDY_LOCAL_CERTS: local_certs
+      ROOMOTE_CADDY_WILDCARD_TLS_SNIPPET: ''
+    ports: !override
+      - '127.0.0.1:443:443'
+  caddy-dev:
+    profiles: [dev-only]
+  web:
+    environment: *kojo-microsoft
+  api:
+    environment: *kojo-microsoft
+  controller:
+    environment: *kojo-microsoft
+    # Linux keeps the Docker socket to the docker group; the app user needs it to start sandboxes.
+    group_add: ['${KOJO_DOCKER_GID}']
+  bullmq:
+    environment: *kojo-microsoft
+    group_add: ['${KOJO_DOCKER_GID}']

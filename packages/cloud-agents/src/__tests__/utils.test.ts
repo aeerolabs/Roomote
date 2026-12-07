@@ -1,6 +1,10 @@
 // pnpm --filter @roomote/cloud-agents test src/__tests__/utils.test.ts
 
-import { type TaskPayload, TaskPayloadKind } from '@roomote/types';
+import {
+  PRODUCT_NAME,
+  type TaskPayload,
+  TaskPayloadKind,
+} from '@roomote/types';
 
 import {
   buildSlackThreadPromptBlocks,
@@ -42,23 +46,23 @@ describe('stripLeadingRawSlackMention', () => {
 
 describe('stripLeadingSlackProductMention', () => {
   it('removes a leading product mention with punctuation', () => {
-    expect(stripLeadingSlackProductMention('@Roomote, can you fix this?')).toBe(
-      'can you fix this?',
-    );
+    expect(
+      stripLeadingSlackProductMention(`@${PRODUCT_NAME}, can you fix this?`),
+    ).toBe('can you fix this?');
   });
 
   it('removes a leading bare product name', () => {
-    expect(stripLeadingSlackProductMention('Roomote please handle this')).toBe(
-      'please handle this',
-    );
+    expect(
+      stripLeadingSlackProductMention(`${PRODUCT_NAME} please handle this`),
+    ).toBe('please handle this');
   });
 
   it('does not remove later mentions in the message body', () => {
     expect(
       stripLeadingSlackProductMention(
-        'Please ask @Roomote to summarize this after the deploy',
+        `Please ask @${PRODUCT_NAME} to summarize this after the deploy`,
       ),
-    ).toBe('Please ask @Roomote to summarize this after the deploy');
+    ).toBe(`Please ask @${PRODUCT_NAME} to summarize this after the deploy`);
   });
 });
 
@@ -333,8 +337,7 @@ describe('buildSlackThreadPromptBlocks', () => {
     ).toEqual({
       threadContext:
         '<thread_context>\n<slack_thread_message ts="123.100">Alice Example: Earlier thread detail</slack_thread_message>\n\n<slack_thread_message ts="123.300">Deploy Bot: CI passed</slack_thread_message>\n</thread_context>',
-      replyingTo:
-        '<replying_to ts="123.200">\nRoomote: bot reply\n</replying_to>',
+      replyingTo: `<replying_to ts="123.200">\n${PRODUCT_NAME}: bot reply\n</replying_to>`,
       latestBotReplyTs: '123.200',
     });
   });
