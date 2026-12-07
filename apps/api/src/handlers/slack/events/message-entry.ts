@@ -13,6 +13,7 @@ import {
   acquireSlackFastRootBindingLock,
   createFastAgentSlackLiveTaskLauncher,
   findActiveSlackTaskRun,
+  isSlackCodeChannelOriginRelay,
   isTargetSlackBotMessage,
   markSlackThreadExplicitMentionRequired,
   resolveSlackCodeChannelAnchor,
@@ -1385,6 +1386,14 @@ export async function handleMessageOrAppMentionEvent(params: {
 }): Promise<void> {
   const { event, context } = params;
   enrichSlackMessageEvent(event);
+  // Slack's relay of the message a code channel was opened from is already
+  // being handled by the conversation that opened the channel.
+  if (await isSlackCodeChannelOriginRelay(event)) {
+    console.info(
+      `[SlackCodeChannels] Skipping Slack's origin relay ${event.ts} in ${event.channel}`,
+    );
+    return;
+  }
   await mapSlackCodeChannelMessageToSession(event);
   const automatedAppMentionEvent = isRoutableAutomatedSlackAppMention(
     event,

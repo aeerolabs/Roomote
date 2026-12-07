@@ -13,7 +13,9 @@ import { resolveSlackCodeChannelAnchor } from '../code-channel-routing';
 import {
   bindTaskToSlackCodeChannel,
   findSlackCodeChannel,
+  isSlackCodeChannelOriginRelay,
   openSlackCodeChannel,
+  parseSlackCodeChannelOriginRelay,
   slackInstallationHasCodeChannels,
   wrapUpSlackCodeChannel,
 } from '../code-channels';
@@ -135,6 +137,81 @@ describe('Slack code channels (database)', () => {
       .from(slackCodeChannels)
       .where(eq(slackCodeChannels.channelId, channelId));
     expect(archived?.archivedAt).toBeInstanceOf(Date);
+  });
+
+  it('skips Slack relaying the message the channel was opened from', async () => {
+    const channelId = `CRELAY${Date.now()}`;
+    await openSlackCodeChannel({
+      slack: fakeSlack(channelId),
+      slackInstallationId: installationId,
+      teamId,
+      originChannelId: 'C0C25LBA1C5',
+      originMessageTs: '1796670636.097549',
+      prompt: 'Make the Notion card',
+    });
+    const relay =
+      '<https://aeerohq.slack.com/archives/C0C25LBA1C5/p1796670636097549|Context> from <#C0C25LBA1C5>: > make a Notion card <@UKOJO>';
+    const noWait = { waitMs: 0, sleep: async () => {} };
+
+    await expect(
+      isSlackCodeChannelOriginRelay({ channel: channelId, text: relay }, noWait),
+    ).resolves.toBe(true);
+    // A relay of some other message, or a person's own words, still counts.
+    await expect(
+      isSlackCodeChannelOriginRelay(
+        {
+          channel: channelId,
+          text: relay.replace('p1796670636097549', 'p1796670000000001'),
+        },
+        noWait,
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      isSlackCodeChannelOriginRelay(
+        { channel: channelId, text: '<@UKOJO> also add the logo' },
+        noWait,
+      ),
+    ).resolves.toBe(false);
+  });
+
+  it('waits for the channel row when the relay arrives first', async () => {
+    const channelId = `CRACE${Date.now()}`;
+    const relay =
+      '<https://aeerohq.slack.com/archives/C0ORIGIN/p1796670636097549|Context> from <#C0ORIGIN>: > hi';
+    let polls = 0;
+    const sleep = async () => {
+      polls += 1;
+      if (polls === 2) {
+        await openSlackCodeChannel({
+          slack: fakeSlack(channelId),
+          slackInstallationId: installationId,
+          teamId,
+          originChannelId: 'C0ORIGIN',
+          originMessageTs: '1796670636.097549',
+          prompt: 'hi',
+        });
+      }
+    };
+
+    await expect(
+      isSlackCodeChannelOriginRelay(
+        { channel: channelId, text: relay },
+        { waitMs: 5_000, intervalMs: 500, sleep },
+      ),
+    ).resolves.toBe(true);
+    expect(polls).toBe(2);
+  });
+
+  it('parses only the relay shape', () => {
+    expect(
+      parseSlackCodeChannelOriginRelay(
+        '<https://x.slack.com/archives/C0C25LBA1C5/p1796670636097549?thread_ts=1796670228.383519&cid=C0C25LBA1C5|Context> from <#C0C25LBA1C5|marketing>: hi',
+      ),
+    ).toEqual({
+      originChannelId: 'C0C25LBA1C5',
+      originMessageTs: '1796670636.097549',
+    });
+    expect(parseSlackCodeChannelOriginRelay('Context from #marketing')).toBeNull();
   });
 
   it('stays in the thread when Slack refuses to open a channel', async () => {
