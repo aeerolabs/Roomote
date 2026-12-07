@@ -196,8 +196,16 @@ describe('buildFastAgentSystemPrompt', () => {
 
     expect(prompt).toContain('## Shared Agent Guidance');
     expect(prompt).toContain('Prefer concise implementation summaries.');
+    // A voice set by the administrator wins over the built-in tone; safety,
+    // ownership and tool policies still win over the guidance.
     expect(prompt).toContain(
-      "when it does not conflict with Roomote's system policies",
+      'it replaces the Tone of Voice section above for every user-visible message',
+    );
+    expect(prompt).toContain(
+      "Roomote's safety, ownership, and tool policies still apply when they conflict with it.",
+    );
+    expect(prompt.indexOf('## Tone of Voice')).toBeLessThan(
+      prompt.indexOf('## Shared Agent Guidance'),
     );
     expect(prompt.indexOf('## Orchestration Policy')).toBeLessThan(
       prompt.indexOf('## Shared Agent Guidance'),

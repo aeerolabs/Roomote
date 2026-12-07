@@ -991,7 +991,7 @@ ${buildRoomoteStyleGuidanceSection()}
 ${
   sharedAgentGuidance
     ? `## Shared Agent Guidance
-The deployment administrator configured the following guidance. Apply it across this conversation when it does not conflict with Roomote's system policies.
+The deployment administrator configured the following guidance. Apply it across this conversation. Where it sets a voice or writing style, it replaces the Tone of Voice section above for every user-visible message. Roomote's safety, ownership, and tool policies still apply when they conflict with it.
 <shared_agent_guidance>
 ${sharedAgentGuidance}
 </shared_agent_guidance>
