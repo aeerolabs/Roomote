@@ -8,6 +8,7 @@ import {
 import {
   notifyFastAgentParentOnPrFeedback,
   withSandboxServerRpcClient,
+  sandboxServerFetch,
 } from '@roomote/sdk/server';
 import {
   and,
@@ -251,7 +252,8 @@ async function fetchSandboxRpcResponseOrThrowIfNotReady(
   init: RequestInit | undefined,
   signal: AbortSignal,
 ): Promise<Response> {
-  const response = await fetch(input, {
+  // Same private-network route as every other control-plane sandbox call.
+  const response = await sandboxServerFetch(input, {
     ...init,
     signal,
   });
