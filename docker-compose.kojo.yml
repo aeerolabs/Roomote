@@ -4,6 +4,9 @@ x-kojo-microsoft: &kojo-microsoft
   R_MICROSOFT_CLIENT_ID: ${R_MICROSOFT_CLIENT_ID}
   R_MICROSOFT_CLIENT_SECRET: ${R_MICROSOFT_CLIENT_SECRET}
   R_MICROSOFT_TENANT_ID: ${R_MICROSOFT_TENANT_ID}
+  # Control-plane calls to a sandbox server stay on the private network: the
+  # public *.aeero.dev hosts sit behind Cloudflare Access.
+  ROOMOTE_SANDBOX_INTERNAL_PROXY_URL: http://preview-proxy:8081
 
 services:
   caddy:
