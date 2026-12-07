@@ -116,6 +116,19 @@ function formatActiveTasksForPrompt(
     .join('\n');
 }
 
+/**
+ * A Slack code channel is one piece of work: one task, one sandbox, one
+ * branch and pull request. Follow-ups go to that task instead of starting
+ * new ones.
+ */
+export function buildSlackCodeChannelTaskSection(taskId: string): string {
+  return `## Slack Code Channel
+This conversation is a Slack code channel: one piece of work with one coding task. The channel's task is Task ID ${taskId}.
+- Send every follow-up that asks for work on this channel's subject to that task with "send_task_message", even when it is idle, completed, or asleep. That resumes it in the same sandbox, branch, and pull request. Do not launch a new task for a follow-up.
+- Make repository and pull request changes through the channel's task, not directly with your own tools, so the branch keeps one owner. Answering questions from what you already know needs no task.
+- Launch a new task only when the person explicitly asks for separate or parallel work, when the work needs a different environment or repository than the channel's task, or when "send_task_message" reports the task cannot be resumed. Then say in one short line why you started a new one.`;
+}
+
 function formatTaskModelsForPrompt(
   availableTaskModels: TaskModelOption[],
   defaultTaskModelId?: string,
@@ -344,6 +357,7 @@ export function buildFastAgentSystemPrompt({
   availableIntegrations = [],
   nativeIntegrationCatalog = [],
   activeTasks = [],
+  slackCodeChannelTaskId,
   sessionGoal,
   surface = 'slack',
   turnSource = 'human',
@@ -388,6 +402,8 @@ export function buildFastAgentSystemPrompt({
   availableIntegrations?: FastAgentIntegration[];
   nativeIntegrationCatalog?: NativeIntegrationCatalogEntry[];
   activeTasks?: FastAgentActiveTask[];
+  /** Set when this conversation is a Slack code channel: its one task. */
+  slackCodeChannelTaskId?: string | null;
   sessionGoal?: import('@roomote/types').SessionGoal | null;
   surface?: FastAgentSurface;
   turnSource?: FastAgentTurnSource;
@@ -611,7 +627,9 @@ ${codingModelRoutingGuidance}
 
 ## Active or Resumable Delegated Tasks
 ${formatActiveTasksForPrompt(activeTasks)}
-
+${slackCodeChannelTaskId ? `
+${buildSlackCodeChannelTaskSection(slackCodeChannelTaskId)}
+` : ''}
 ${
   sessionGoal
     ? `## Session Goal
