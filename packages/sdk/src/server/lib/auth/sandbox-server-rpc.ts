@@ -5,6 +5,7 @@ import {
   createSandboxServerRpcClient,
   type SandboxServerRpcClient,
 } from '../../../sandbox-router';
+import { sandboxServerFetch } from './sandbox-server-fetch';
 
 export type { SandboxServerRpcClient } from '../../../sandbox-router';
 
@@ -54,7 +55,7 @@ export async function withSandboxServerRpcClient<TResult>({
     ) => Promise<Response> = (input, init) =>
       sandboxFetch
         ? sandboxFetch(input, init, controller.signal)
-        : fetch(input, { ...init, signal: controller.signal });
+        : sandboxServerFetch(input, { ...init, signal: controller.signal });
 
     const client = createSandboxServerRpcClient({
       links: [
